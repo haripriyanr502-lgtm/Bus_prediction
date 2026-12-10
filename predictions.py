@@ -1,7 +1,8 @@
 """High-level prediction service coordinating database queries and ML models."""
 
-import sqlite3
 from typing import Any, Dict
+
+from database import DBConnection
 
 from ml.arrival_model import predict_arrival_delay
 from ml.crowd_model import predict_passenger_count
@@ -17,7 +18,7 @@ from utils.helpers import (
 
 
 def run_crowd_prediction(
-    db: sqlite3.Connection,
+    db: DBConnection,
     bus_number: str,
     route: str,
     travel_date_iso: str,
@@ -62,7 +63,7 @@ def run_crowd_prediction(
 
 
 def run_arrival_prediction(
-    db: sqlite3.Connection,
+    db: DBConnection,
     bus_number: str,
     bus_stop: str,
     travel_date_iso: str,
@@ -115,6 +116,6 @@ def run_arrival_prediction(
     }
 
 
-def get_model_performance(db: sqlite3.Connection) -> Dict[str, Any]:
+def get_model_performance(db: DBConnection) -> Dict[str, Any]:
     """Return evaluation report for all prediction models."""
     return compute_all_model_evaluations(db)

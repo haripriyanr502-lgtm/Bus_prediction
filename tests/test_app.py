@@ -3,15 +3,14 @@
 import io
 import os
 import re
+import secrets
 import sqlite3
-import tempfile
-import unittest
 
 import pytest
 
 from app import create_app
 from auth import create_admin_account
-from config import TestConfig
+from config import Config, TestConfig
 from database import init_db, standalone_db
 
 
@@ -36,7 +35,7 @@ def app_and_client(tmp_path):
     app = create_app(LocalTestConfig)
 
     # Create a test administrator account via the sanctioned admin creation function
-    with standalone_db(str(db_file)) as db:
+    with standalone_db(db_path=str(db_file)) as db:
         create_admin_account(db, "Test Admin", "admin@college.edu", "AdminPass123!")
 
     with app.test_client() as client:
@@ -87,13 +86,13 @@ def _login_admin(client, email="admin@college.edu", password="AdminPass123!"):
 def test_db_initialization_and_no_duplicate_seeding(app_and_client):
     app, client, db_path = app_and_client
     # Re-run init_db to ensure sample data is not duplicated on restarts
-    init_db(db_path)
-    init_db(db_path)
+    init_db(db_path=db_path)
+    init_db(db_path=db_path)
 
-    with standalone_db(db_path) as db:
-        bus_count = db.execute("SELECT COUNT(*) FROM buses").fetchone()[0]
-        crowd_count = db.execute("SELECT COUNT(*) FROM crowd_history").fetchone()[0]
-        arrival_count = db.execute("SELECT COUNT(*) FROM arrival_history").fetchone()[0]
+    with standalone_db(db_path=db_path) as db:
+        bus_count = db.execute("SELECT COUNT(*) AS cnt FROM buses").fetchone()["cnt"]
+        crowd_count = db.execute("SELECT COUNT(*) AS cnt FROM crowd_history").fetchone()["cnt"]
+        arrival_count = db.execute("SELECT COUNT(*) AS cnt FROM arrival_history").fetchone()["cnt"]
 
     assert bus_count == 3
     assert crowd_count == 10
@@ -218,9 +217,9 @@ def test_admin_crud_and_safe_bus_deletion(app_and_client):
     assert b"BUS04" in res.data
 
     # Cannot delete BUS01 because it has historical records
-    with standalone_db(db_path) as db:
-        bus1_id = db.execute("SELECT id FROM buses WHERE bus_number='BUS01'").fetchone()[0]
-        bus4_id = db.execute("SELECT id FROM buses WHERE bus_number='BUS04'").fetchone()[0]
+    with standalone_db(db_path=db_path) as db:
+        bus1_id = db.execute("SELECT id FROM buses WHERE bus_number='BUS01'").fetchone()["id"]
+        bus4_id = db.execute("SELECT id FROM buses WHERE bus_number='BUS04'").fetchone()["id"]
 
     csrf = _extract_csrf(client.get("/admin/buses").data)
     fail_del = client.post(
@@ -253,10 +252,10 @@ def test_admin_crud_and_safe_bus_deletion(app_and_client):
         },
         follow_redirects=True,
     )
-    with standalone_db(db_path) as db:
+    with standalone_db(db_path=db_path) as db:
         rec_id = db.execute(
             "SELECT id FROM crowd_history WHERE travel_date='2026-12-20'"
-        ).fetchone()[0]
+        ).fetchone()["id"]
 
     csrf = _extract_csrf(client.get("/admin/crowd").data)
     client.post(
@@ -271,15 +270,24 @@ def test_admin_crud_and_safe_bus_deletion(app_and_client):
         },
         follow_redirects=True,
     )
-    with standalone_db(db_path) as db:
-        pax = db.execute("SELECT passenger_count FROM crowd_history WHERE id=?", (rec_id,)).fetchone()[0]
+    with standalone_db(db_path=db_path) as db:
+        pax = db.execute("SELECT passenger_count FROM crowd_history WHERE id=%s", (rec_id,)).fetchone()["passenger_count"]
         assert pax == 40
 
     csrf = _extract_csrf(client.get("/admin/crowd").data)
     client.post(f"/admin/crowd/delete/{rec_id}", data={"csrf_token": csrf}, follow_redirects=True)
-    with standalone_db(db_path) as db:
-        gone = db.execute("SELECT id FROM crowd_history WHERE id=?", (rec_id,)).fetchone()
+    with standalone_db(db_path=db_path) as db:
+        gone = db.execute("SELECT id FROM crowd_history WHERE id=%s", (rec_id,)).fetchone()
         assert gone is None
+
+    # Admin cannot access student-only pages
+    for student_path in ["/student/dashboard", "/student/predict-crowd", "/student/predict-arrival"]:
+        assert client.get(student_path).status_code == 403
+
+    # Case-insensitive search filtering works
+    search_res = client.get("/admin/buses?search=city")
+    assert search_res.status_code == 200
+    assert b"BUS01" in search_res.data
 
 
 def test_csv_upload_retention_and_validation(app_and_client):
@@ -307,8 +315,8 @@ def test_csv_upload_retention_and_validation(app_and_client):
     assert b"1 Imported" in res.data
     assert b"1 Rejected" in res.data
 
-    with standalone_db(db_path) as db:
-        crowd_count = db.execute("SELECT COUNT(*) FROM crowd_history").fetchone()[0]
+    with standalone_db(db_path=db_path) as db:
+        crowd_count = db.execute("SELECT COUNT(*) AS cnt FROM crowd_history").fetchone()["cnt"]
         assert crowd_count == 11  # 10 initial + 1 appended
 
     # 2. Invalid CSV header rejected and existing 11 records preserved
@@ -324,9 +332,9 @@ def test_csv_upload_retention_and_validation(app_and_client):
         content_type="multipart/form-data",
     )
     assert b"Missing required CSV column" in bad_res.data
-    with standalone_db(db_path) as db:
-        assert db.execute("SELECT COUNT(*) FROM crowd_history").fetchone()[0] == 11
-        assert db.execute("SELECT COUNT(*) FROM arrival_history").fetchone()[0] == 10
+    with standalone_db(db_path=db_path) as db:
+        assert db.execute("SELECT COUNT(*) AS cnt FROM crowd_history").fetchone()["cnt"] == 11
+        assert db.execute("SELECT COUNT(*) AS cnt FROM arrival_history").fetchone()["cnt"] == 10
 
 
 def test_small_dataset_fallback_and_persistence_on_restart(tmp_path):
@@ -338,22 +346,22 @@ def test_small_dataset_fallback_and_persistence_on_restart(tmp_path):
         UPLOAD_FOLDER = str(tmp_path / "uploads")
 
     app1 = create_app(PersistConfig)
-    with standalone_db(str(db_file)) as db:
+    with standalone_db(db_path=str(db_file)) as db:
         # Trim crowd records down to 3 rows to trigger historical-average fallback
         db.execute("DELETE FROM crowd_history WHERE id > 3")
         create_admin_account(db, "Admin One", "admin1@college.edu", "AdminPass123!")
 
     from predictions import run_crowd_prediction
 
-    with standalone_db(str(db_file)) as db:
+    with standalone_db(db_path=str(db_file)) as db:
         fallback_pred = run_crowd_prediction(db, "BUS01", "City Center", "2026-12-15", "08:00")
         assert "Historical Average" in fallback_pred["method_used"]
 
     # Restart app pointing to the exact same SQLite DB
     app2 = create_app(PersistConfig)
-    with standalone_db(str(db_file)) as db:
+    with standalone_db(db_path=str(db_file)) as db:
         # Must NOT re-seed deleted sample rows
-        count = db.execute("SELECT COUNT(*) FROM crowd_history").fetchone()[0]
+        count = db.execute("SELECT COUNT(*) AS cnt FROM crowd_history").fetchone()["cnt"]
         assert count == 3
         admin = db.execute("SELECT email FROM users WHERE email='admin1@college.edu'").fetchone()
         assert admin is not None
@@ -401,4 +409,180 @@ def test_cli_create_admin_templates_and_error_pages(app_and_client):
     missing = client.get("/nonexistent-route-xyz")
     assert missing.status_code == 404
     assert b"Page Not Found" in missing.data
+
+
+@pytest.mark.skipif(not Config.DATABASE_URL, reason="DATABASE_URL not configured in .env")
+def test_postgres_live_integration():
+    """Verify live Supabase PostgreSQL connectivity, schema, sequences, and Flask routes."""
+    pg_app = create_app(Config)
+    with standalone_db(database_url=Config.DATABASE_URL) as db:
+        assert db.is_postgres is True
+        bus_cnt = db.execute("SELECT COUNT(*) AS cnt FROM buses").fetchone()["cnt"]
+        crowd_cnt = db.execute("SELECT COUNT(*) AS cnt FROM crowd_history").fetchone()["cnt"]
+        arrival_cnt = db.execute("SELECT COUNT(*) AS cnt FROM arrival_history").fetchone()["cnt"]
+        user_cnt = db.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
+        assert bus_cnt >= 3
+        assert crowd_cnt >= 10
+        assert arrival_cnt >= 10
+        assert user_cnt >= 4
+
+    with pg_app.test_client() as client:
+        assert client.get("/").status_code == 200
+        assert client.get("/about").status_code == 200
+        assert client.get("/student/login").status_code == 200
+        assert client.get("/admin/login").status_code == 200
+
+
+@pytest.mark.skipif(not Config.DATABASE_URL, reason="DATABASE_URL not configured in .env")
+def test_postgres_end_to_end_flows():
+    """Run non-destructive live Supabase PostgreSQL flows with full cleanup."""
+    suffix = secrets.token_hex(4)
+    temp_student_email = f"pg_student_{suffix}@example.com"
+    temp_admin_email = f"pg_admin_{suffix}@example.com"
+    temp_bus_no = f"PG{suffix[:4].upper()}"
+    temp_date = "2099-01-15"
+    temp_csv_name = f"pg_test_{suffix}.csv"
+    temp_password = f"PgTest!{suffix}9"
+
+    pg_app = create_app(Config)
+    with standalone_db(database_url=Config.DATABASE_URL) as db:
+        create_admin_account(db, "PG Temp Admin", temp_admin_email, temp_password)
+
+    try:
+        # 1. Student registration, login, RBAC, dashboard, predictions, search/filter
+        with pg_app.test_client() as student_client:
+            csrf = _extract_csrf(student_client.get("/student/register").data)
+            reg = student_client.post(
+                "/student/register",
+                data={
+                    "csrf_token": csrf,
+                    "name": "PG Temp Student",
+                    "email": temp_student_email,
+                    "password": temp_password,
+                    "confirm_password": temp_password,
+                },
+                follow_redirects=True,
+            )
+            assert reg.status_code == 200
+
+            csrf = _extract_csrf(student_client.get("/student/login").data)
+            login_res = student_client.post(
+                "/student/login",
+                data={"csrf_token": csrf, "email": temp_student_email, "password": temp_password},
+                follow_redirects=True,
+            )
+            assert login_res.status_code == 200
+            assert b"Student Portal" in login_res.data
+
+            # Student cannot access admin pages
+            assert student_client.get("/admin/dashboard").status_code == 403
+
+            # Dashboard, search, history, and predictions
+            assert student_client.get("/student/dashboard?search=city").status_code == 200
+            assert student_client.get("/student/crowd-history?bus_number=BUS01").status_code == 200
+            assert student_client.get("/student/arrival-history?bus_stop=Main+Gate").status_code == 200
+
+            csrf = _extract_csrf(student_client.get("/student/predict-crowd").data)
+            cp = student_client.post(
+                "/student/predict-crowd",
+                data={
+                    "csrf_token": csrf,
+                    "bus_number": "BUS01",
+                    "route": "City Center",
+                    "travel_date": "2026-12-20",
+                    "travel_time": "08:00",
+                },
+            )
+            assert cp.status_code == 200 and b"BUS01" in cp.data
+
+            csrf = _extract_csrf(student_client.get("/student/predict-arrival").data)
+            ap = student_client.post(
+                "/student/predict-arrival",
+                data={
+                    "csrf_token": csrf,
+                    "bus_number": "BUS01",
+                    "bus_stop": "Main Gate",
+                    "travel_date": "2026-12-20",
+                    "scheduled_time": "08:00",
+                },
+            )
+            assert ap.status_code == 200 and b"No live GPS hardware feed is connected" in ap.data
+
+        # 2. Admin login, RBAC, Bus CRUD + identity sequence, FK restriction, CSV savepoint upload
+        with pg_app.test_client() as admin_client:
+            csrf = _extract_csrf(admin_client.get("/admin/login").data)
+            a_login = admin_client.post(
+                "/admin/login",
+                data={"csrf_token": csrf, "email": temp_admin_email, "password": temp_password},
+                follow_redirects=True,
+            )
+            assert a_login.status_code == 200 and b"Administrator Console" in a_login.data
+
+            # Admin cannot access student-only pages
+            assert admin_client.get("/student/dashboard").status_code == 403
+
+            # Admin student view & case-insensitive ILIKE search
+            st_view = admin_client.get(f"/admin/students?search={temp_student_email.upper()}")
+            assert st_view.status_code == 200 and temp_student_email.encode("utf-8") in st_view.data
+
+            # Create temporary bus -> verifies PostgreSQL identity sequence > 3
+            csrf = _extract_csrf(admin_client.get("/admin/buses").data)
+            admin_client.post(
+                "/admin/buses",
+                data={"csrf_token": csrf, "bus_number": temp_bus_no, "route": "PG Test Route", "capacity": "48"},
+                follow_redirects=True,
+            )
+            with standalone_db(database_url=Config.DATABASE_URL) as db:
+                temp_bus = db.execute("SELECT id FROM buses WHERE bus_number = %s", (temp_bus_no,)).fetchone()
+                bus1 = db.execute("SELECT id FROM buses WHERE bus_number = %s", ("BUS01",)).fetchone()
+                assert temp_bus is not None and temp_bus["id"] > 3
+
+            # Foreign-key restriction prevents deleting BUS01
+            csrf = _extract_csrf(admin_client.get("/admin/buses").data)
+            fk_res = admin_client.post(
+                f"/admin/buses/delete/{bus1['id']}",
+                data={"csrf_token": csrf},
+                follow_redirects=True,
+            )
+            assert b"Cannot delete bus" in fk_res.data
+
+            # CSV upload with 1 valid row + 1 duplicate row (tests savepoint rollback per invalid row)
+            csv_bytes = (
+                "bus_number,route,travel_date,travel_time,passenger_count,capacity\n"
+                f"{temp_bus_no},PG Test Route,15-01-2099,09:30 AM,24,48\n"
+                "BUS01,City Center,01-12-2026,08:00 AM,35,50\n"
+            ).encode("utf-8")
+            csrf = _extract_csrf(admin_client.get("/admin/upload").data)
+            up_res = admin_client.post(
+                "/admin/upload",
+                data={
+                    "csrf_token": csrf,
+                    "upload_type": "crowd",
+                    "csv_file": (io.BytesIO(csv_bytes), temp_csv_name),
+                },
+                content_type="multipart/form-data",
+            )
+            assert up_res.status_code == 200
+            assert b"1 Imported" in up_res.data
+            assert b"1 Rejected" in up_res.data
+
+        # 3. Verify persistence across simulated app restart
+        pg_app_restarted = create_app(Config)
+        with standalone_db(database_url=Config.DATABASE_URL) as db:
+            persisted = db.execute(
+                "SELECT id FROM crowd_history WHERE travel_date = %s", (temp_date,)
+            ).fetchone()
+            assert persisted is not None
+        with pg_app_restarted.test_client() as client2:
+            assert client2.get("/").status_code == 200
+    finally:
+        # Clean up only temporary test records so migrated Supabase data stays pristine
+        with standalone_db(database_url=Config.DATABASE_URL) as db:
+            db.execute("DELETE FROM crowd_history WHERE travel_date = %s", (temp_date,))
+            db.execute("DELETE FROM upload_history WHERE filename = %s", (temp_csv_name,))
+            db.execute("DELETE FROM buses WHERE bus_number = %s", (temp_bus_no,))
+            db.execute("DELETE FROM users WHERE email IN (%s, %s)", (temp_student_email, temp_admin_email))
+        uploaded_copy = os.path.join(Config.UPLOAD_FOLDER, temp_csv_name)
+        if os.path.exists(uploaded_copy):
+            os.remove(uploaded_copy)
 

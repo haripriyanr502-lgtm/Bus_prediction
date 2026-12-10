@@ -11,17 +11,23 @@ load_dotenv(BASE_DIR / ".env")
 
 
 class Config:
-    """Base configuration class with cross-platform paths and security defaults."""
+    """Base configuration class supporting Supabase PostgreSQL (primary) and SQLite fallback."""
 
     APP_NAME = "College Bus Crowd Prediction System"
     TAGLINE = "Travel Smarter. Know Your Bus Before You Board."
 
     SECRET_KEY = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
+
+    # Primary PostgreSQL connection URI (e.g., Supabase Session Pooler via .env)
+    DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+    # Local SQLite fallback path (preserved as offline backup & unit-test backend)
     DATABASE_PATH = str(
         (BASE_DIR / os.environ.get("DATABASE_PATH", "database/database.db")).resolve()
         if not os.path.isabs(os.environ.get("DATABASE_PATH", "database/database.db"))
         else Path(os.environ.get("DATABASE_PATH"))
     )
+
     UPLOAD_FOLDER = str((BASE_DIR / "uploads").resolve())
     SAMPLE_DATA_FOLDER = str((BASE_DIR / "sample_data").resolve())
 
@@ -38,7 +44,8 @@ class Config:
 
 
 class TestConfig(Config):
-    """Testing configuration using an isolated database path."""
+    """Testing configuration isolated from live production/Supabase databases by default."""
 
     TESTING = True
     SECRET_KEY = "test-secret-key-for-automated-suite"
+    DATABASE_URL = ""

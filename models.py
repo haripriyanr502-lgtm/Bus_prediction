@@ -1,11 +1,11 @@
 """Database query and CRUD operations for users, buses, crowd/arrival history, and uploads."""
 
 from datetime import datetime
-import sqlite3
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from database import DBConnection
 from utils.helpers import classify_crowd, format_date_display, format_time_12h
 from utils.validators import compute_delay_minutes
 
@@ -18,49 +18,51 @@ def _now_str() -> str:
 # USERS
 # ---------------------------------------------------------------------------
 
-def create_user(db: sqlite3.Connection, name: str, email: str, password_hash: str, role: str) -> int:
+def create_user(db: DBConnection, name: str, email: str, password_hash: str, role: str) -> int:
     """Insert a new user and return its primary key."""
     cur = db.execute(
         """
         INSERT INTO users (name, email, password_hash, role, created_at)
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s, %s)
+        RETURNING id
         """,
         (name, email.lower(), password_hash, role, _now_str()),
     )
+    row = cur.fetchone()
     db.commit()
-    return cur.lastrowid
+    return int(row["id"])
 
 
-def get_user_by_email(db: sqlite3.Connection, email: str) -> Optional[sqlite3.Row]:
+def get_user_by_email(db: DBConnection, email: str) -> Optional[Dict[str, Any]]:
     """Fetch a user row by email."""
-    return db.execute("SELECT * FROM users WHERE email = ?", (email.lower(),)).fetchone()
+    return db.execute("SELECT * FROM users WHERE email = %s", (email.lower(),)).fetchone()
 
 
-def get_user_by_id(db: sqlite3.Connection, user_id: int) -> Optional[sqlite3.Row]:
+def get_user_by_id(db: DBConnection, user_id: int) -> Optional[Dict[str, Any]]:
     """Fetch a user row by ID."""
-    return db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    return db.execute("SELECT * FROM users WHERE id = %s", (user_id,)).fetchone()
 
 
-def get_all_students(db: sqlite3.Connection, search: str = "") -> List[Dict[str, Any]]:
+def get_all_students(db: DBConnection, search: str = "") -> List[Dict[str, Any]]:
     """Return registered students without exposing password hashes."""
     query = "SELECT id, name, email, role, created_at FROM users WHERE role = 'student'"
     params: List[Any] = []
     if search.strip():
         like = f"%{search.strip()}%"
-        query += " AND (name LIKE ? OR email LIKE ?)"
+        query += " AND (name ILIKE %s OR email ILIKE %s)"
         params.extend([like, like])
     query += " ORDER BY created_at DESC, id DESC"
     rows = db.execute(query, params).fetchall()
     return [dict(row) for row in rows]
 
 
-def count_users_by_role(db: sqlite3.Connection, role: str) -> int:
+def count_users_by_role(db: DBConnection, role: str) -> int:
     """Count total users for a given role."""
-    row = db.execute("SELECT COUNT(*) AS cnt FROM users WHERE role = ?", (role,)).fetchone()
+    row = db.execute("SELECT COUNT(*) AS cnt FROM users WHERE role = %s", (role,)).fetchone()
     return int(row["cnt"])
 
 
-def admin_exists(db: sqlite3.Connection) -> bool:
+def admin_exists(db: DBConnection) -> bool:
     """Return True if at least one administrator account exists."""
     return count_users_by_role(db, "admin") > 0
 
@@ -69,7 +71,7 @@ def admin_exists(db: sqlite3.Connection) -> bool:
 # BUSES
 # ---------------------------------------------------------------------------
 
-def get_all_buses(db: sqlite3.Connection, search: str = "") -> List[Dict[str, Any]]:
+def get_all_buses(db: DBConnection, search: str = "") -> List[Dict[str, Any]]:
     """Fetch all buses ordered by bus_number, optionally filtered by search term."""
     query = """
         SELECT b.id, b.bus_number, b.route, b.capacity, b.created_at,
@@ -80,69 +82,71 @@ def get_all_buses(db: sqlite3.Connection, search: str = "") -> List[Dict[str, An
     params: List[Any] = []
     if search.strip():
         like = f"%{search.strip()}%"
-        query += " WHERE b.bus_number LIKE ? OR b.route LIKE ?"
+        query += " WHERE b.bus_number ILIKE %s OR b.route ILIKE %s"
         params.extend([like, like])
     query += " ORDER BY b.bus_number ASC"
     return [dict(r) for r in db.execute(query, params).fetchall()]
 
 
-def get_bus_by_id(db: sqlite3.Connection, bus_id: int) -> Optional[sqlite3.Row]:
+def get_bus_by_id(db: DBConnection, bus_id: int) -> Optional[Dict[str, Any]]:
     """Fetch a bus by ID."""
-    return db.execute("SELECT * FROM buses WHERE id = ?", (bus_id,)).fetchone()
+    return db.execute("SELECT * FROM buses WHERE id = %s", (bus_id,)).fetchone()
 
 
-def get_bus_by_number(db: sqlite3.Connection, bus_number: str) -> Optional[sqlite3.Row]:
+def get_bus_by_number(db: DBConnection, bus_number: str) -> Optional[Dict[str, Any]]:
     """Fetch a bus by bus_number."""
     return db.execute(
-        "SELECT * FROM buses WHERE bus_number = ?", (bus_number.upper(),)
+        "SELECT * FROM buses WHERE bus_number = %s", (bus_number.upper(),)
     ).fetchone()
 
 
-def create_bus(db: sqlite3.Connection, bus_number: str, route: str, capacity: int) -> int:
+def create_bus(db: DBConnection, bus_number: str, route: str, capacity: int) -> int:
     """Create a new bus."""
     cur = db.execute(
         """
         INSERT INTO buses (bus_number, route, capacity, created_at)
-        VALUES (?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s)
+        RETURNING id
         """,
         (bus_number.upper(), route, capacity, _now_str()),
     )
+    row = cur.fetchone()
     db.commit()
-    return cur.lastrowid
+    return int(row["id"])
 
 
-def update_bus(db: sqlite3.Connection, bus_id: int, bus_number: str, route: str, capacity: int) -> None:
+def update_bus(db: DBConnection, bus_id: int, bus_number: str, route: str, capacity: int) -> None:
     """Update an existing bus."""
     db.execute(
         """
         UPDATE buses
-        SET bus_number = ?, route = ?, capacity = ?
-        WHERE id = ?
+        SET bus_number = %s, route = %s, capacity = %s
+        WHERE id = %s
         """,
         (bus_number.upper(), route, capacity, bus_id),
     )
     db.commit()
 
 
-def delete_bus(db: sqlite3.Connection, bus_id: int) -> None:
+def delete_bus(db: DBConnection, bus_id: int) -> None:
     """Delete a bus only if no crowd or arrival records reference it."""
     crowd_cnt = db.execute(
-        "SELECT COUNT(*) AS cnt FROM crowd_history WHERE bus_id = ?", (bus_id,)
+        "SELECT COUNT(*) AS cnt FROM crowd_history WHERE bus_id = %s", (bus_id,)
     ).fetchone()["cnt"]
     arrival_cnt = db.execute(
-        "SELECT COUNT(*) AS cnt FROM arrival_history WHERE bus_id = ?", (bus_id,)
+        "SELECT COUNT(*) AS cnt FROM arrival_history WHERE bus_id = %s", (bus_id,)
     ).fetchone()["cnt"]
     if crowd_cnt > 0 or arrival_cnt > 0:
         raise ValueError(
             f"Cannot delete bus because it has {crowd_cnt} crowd record(s) and "
             f"{arrival_cnt} arrival record(s) in historical storage."
         )
-    db.execute("DELETE FROM buses WHERE id = ?", (bus_id,))
+    db.execute("DELETE FROM buses WHERE id = %s", (bus_id,))
     db.commit()
 
 
 def get_or_create_bus_in_tx(
-    db: sqlite3.Connection, bus_number: str, route: str, capacity: int
+    db: DBConnection, bus_number: str, route: str, capacity: int
 ) -> int:
     """Get existing bus ID or create a new bus within the active transaction (no auto-commit)."""
     row = get_bus_by_number(db, bus_number)
@@ -151,20 +155,21 @@ def get_or_create_bus_in_tx(
     cur = db.execute(
         """
         INSERT INTO buses (bus_number, route, capacity, created_at)
-        VALUES (?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s)
+        RETURNING id
         """,
         (bus_number.upper(), route, capacity, _now_str()),
     )
-    return cur.lastrowid
+    return int(cur.fetchone()["id"])
 
 
-def get_distinct_routes(db: sqlite3.Connection) -> List[str]:
+def get_distinct_routes(db: DBConnection) -> List[str]:
     """Return sorted distinct bus routes."""
     rows = db.execute("SELECT DISTINCT route FROM buses ORDER BY route ASC").fetchall()
     return [r["route"] for r in rows]
 
 
-def get_distinct_bus_stops(db: sqlite3.Connection) -> List[str]:
+def get_distinct_bus_stops(db: DBConnection) -> List[str]:
     """Return sorted distinct bus stops from arrival history and bus routes."""
     rows = db.execute(
         """
@@ -181,7 +186,7 @@ def get_distinct_bus_stops(db: sqlite3.Connection) -> List[str]:
 # CROWD HISTORY
 # ---------------------------------------------------------------------------
 
-def _enrich_crowd_row(row: sqlite3.Row) -> Dict[str, Any]:
+def _enrich_crowd_row(row: Dict[str, Any]) -> Dict[str, Any]:
     """Attach computed percentage, category, and display strings to a crowd row."""
     item = dict(row)
     crowd_info = classify_crowd(item["passenger_count"], item["capacity"])
@@ -199,7 +204,7 @@ def _enrich_crowd_row(row: sqlite3.Row) -> Dict[str, Any]:
 
 
 def get_crowd_records(
-    db: sqlite3.Connection,
+    db: DBConnection,
     search: str = "",
     bus_number: str = "",
     route: str = "",
@@ -216,16 +221,16 @@ def get_crowd_records(
     params: List[Any] = []
     if search.strip():
         like = f"%{search.strip()}%"
-        query += " AND (b.bus_number LIKE ? OR b.route LIKE ? OR c.travel_date LIKE ?)"
+        query += " AND (b.bus_number ILIKE %s OR b.route ILIKE %s OR c.travel_date ILIKE %s)"
         params.extend([like, like, like])
     if bus_number.strip():
-        query += " AND b.bus_number = ?"
+        query += " AND b.bus_number = %s"
         params.append(bus_number.strip().upper())
     if route.strip():
-        query += " AND b.route = ?"
+        query += " AND b.route = %s"
         params.append(route.strip())
     if travel_date.strip():
-        query += " AND c.travel_date = ?"
+        query += " AND c.travel_date = %s"
         params.append(travel_date.strip())
 
     query += " ORDER BY c.travel_date DESC, c.travel_time DESC, c.id DESC"
@@ -233,7 +238,7 @@ def get_crowd_records(
     return [_enrich_crowd_row(r) for r in rows]
 
 
-def get_crowd_record_by_id(db: sqlite3.Connection, record_id: int) -> Optional[Dict[str, Any]]:
+def get_crowd_record_by_id(db: DBConnection, record_id: int) -> Optional[Dict[str, Any]]:
     """Fetch a single crowd history record by ID."""
     row = db.execute(
         """
@@ -241,7 +246,7 @@ def get_crowd_record_by_id(db: sqlite3.Connection, record_id: int) -> Optional[D
                c.passenger_count, c.capacity, c.created_at, c.updated_at
         FROM crowd_history c
         JOIN buses b ON c.bus_id = b.id
-        WHERE c.id = ?
+        WHERE c.id = %s
         """,
         (record_id,),
     ).fetchone()
@@ -249,7 +254,7 @@ def get_crowd_record_by_id(db: sqlite3.Connection, record_id: int) -> Optional[D
 
 
 def create_crowd_record(
-    db: sqlite3.Connection,
+    db: DBConnection,
     bus_id: int,
     travel_date: str,
     travel_time: str,
@@ -261,7 +266,7 @@ def create_crowd_record(
     existing = db.execute(
         """
         SELECT id FROM crowd_history
-        WHERE bus_id = ? AND travel_date = ? AND travel_time = ?
+        WHERE bus_id = %s AND travel_date = %s AND travel_time = %s
         """,
         (bus_id, travel_date, travel_time),
     ).fetchone()
@@ -273,17 +278,19 @@ def create_crowd_record(
         """
         INSERT INTO crowd_history
             (bus_id, travel_date, travel_time, passenger_count, capacity, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
         """,
         (bus_id, travel_date, travel_time, passenger_count, capacity, now, now),
     )
+    row = cur.fetchone()
     if commit:
         db.commit()
-    return cur.lastrowid
+    return int(row["id"])
 
 
 def update_crowd_record(
-    db: sqlite3.Connection,
+    db: DBConnection,
     record_id: int,
     bus_id: int,
     travel_date: str,
@@ -295,7 +302,7 @@ def update_crowd_record(
     duplicate = db.execute(
         """
         SELECT id FROM crowd_history
-        WHERE bus_id = ? AND travel_date = ? AND travel_time = ? AND id != ?
+        WHERE bus_id = %s AND travel_date = %s AND travel_time = %s AND id != %s
         """,
         (bus_id, travel_date, travel_time, record_id),
     ).fetchone()
@@ -305,22 +312,22 @@ def update_crowd_record(
     db.execute(
         """
         UPDATE crowd_history
-        SET bus_id = ?, travel_date = ?, travel_time = ?,
-            passenger_count = ?, capacity = ?, updated_at = ?
-        WHERE id = ?
+        SET bus_id = %s, travel_date = %s, travel_time = %s,
+            passenger_count = %s, capacity = %s, updated_at = %s
+        WHERE id = %s
         """,
         (bus_id, travel_date, travel_time, passenger_count, capacity, _now_str(), record_id),
     )
     db.commit()
 
 
-def delete_crowd_record(db: sqlite3.Connection, record_id: int) -> None:
+def delete_crowd_record(db: DBConnection, record_id: int) -> None:
     """Delete an individual crowd history record."""
-    db.execute("DELETE FROM crowd_history WHERE id = ?", (record_id,))
+    db.execute("DELETE FROM crowd_history WHERE id = %s", (record_id,))
     db.commit()
 
 
-def get_crowd_dataframe(db: sqlite3.Connection) -> pd.DataFrame:
+def get_crowd_dataframe(db: DBConnection) -> pd.DataFrame:
     """Load all crowd history rows into a Pandas DataFrame for ML and charts."""
     rows = db.execute(
         """
@@ -345,7 +352,7 @@ def get_crowd_dataframe(db: sqlite3.Connection) -> pd.DataFrame:
 # ARRIVAL HISTORY
 # ---------------------------------------------------------------------------
 
-def _enrich_arrival_row(row: sqlite3.Row) -> Dict[str, Any]:
+def _enrich_arrival_row(row: Dict[str, Any]) -> Dict[str, Any]:
     """Attach computed delay in minutes, status, and display strings to an arrival row."""
     item = dict(row)
     delay_min = compute_delay_minutes(item["scheduled_time"], item["actual_arrival_time"])
@@ -373,7 +380,7 @@ def _enrich_arrival_row(row: sqlite3.Row) -> Dict[str, Any]:
 
 
 def get_arrival_records(
-    db: sqlite3.Connection,
+    db: DBConnection,
     search: str = "",
     bus_number: str = "",
     bus_stop: str = "",
@@ -390,16 +397,16 @@ def get_arrival_records(
     params: List[Any] = []
     if search.strip():
         like = f"%{search.strip()}%"
-        query += " AND (b.bus_number LIKE ? OR b.route LIKE ? OR a.bus_stop LIKE ? OR a.travel_date LIKE ?)"
+        query += " AND (b.bus_number ILIKE %s OR b.route ILIKE %s OR a.bus_stop ILIKE %s OR a.travel_date ILIKE %s)"
         params.extend([like, like, like, like])
     if bus_number.strip():
-        query += " AND b.bus_number = ?"
+        query += " AND b.bus_number = %s"
         params.append(bus_number.strip().upper())
     if bus_stop.strip():
-        query += " AND a.bus_stop = ?"
+        query += " AND a.bus_stop = %s"
         params.append(bus_stop.strip())
     if travel_date.strip():
-        query += " AND a.travel_date = ?"
+        query += " AND a.travel_date = %s"
         params.append(travel_date.strip())
 
     query += " ORDER BY a.travel_date DESC, a.scheduled_time DESC, a.id DESC"
@@ -407,7 +414,7 @@ def get_arrival_records(
     return [_enrich_arrival_row(r) for r in rows]
 
 
-def get_arrival_record_by_id(db: sqlite3.Connection, record_id: int) -> Optional[Dict[str, Any]]:
+def get_arrival_record_by_id(db: DBConnection, record_id: int) -> Optional[Dict[str, Any]]:
     """Fetch a single arrival history record by ID."""
     row = db.execute(
         """
@@ -415,7 +422,7 @@ def get_arrival_record_by_id(db: sqlite3.Connection, record_id: int) -> Optional
                a.scheduled_time, a.actual_arrival_time, a.created_at, a.updated_at
         FROM arrival_history a
         JOIN buses b ON a.bus_id = b.id
-        WHERE a.id = ?
+        WHERE a.id = %s
         """,
         (record_id,),
     ).fetchone()
@@ -423,7 +430,7 @@ def get_arrival_record_by_id(db: sqlite3.Connection, record_id: int) -> Optional
 
 
 def create_arrival_record(
-    db: sqlite3.Connection,
+    db: DBConnection,
     bus_id: int,
     travel_date: str,
     bus_stop: str,
@@ -435,7 +442,7 @@ def create_arrival_record(
     existing = db.execute(
         """
         SELECT id FROM arrival_history
-        WHERE bus_id = ? AND travel_date = ? AND bus_stop = ? AND scheduled_time = ?
+        WHERE bus_id = %s AND travel_date = %s AND bus_stop = %s AND scheduled_time = %s
         """,
         (bus_id, travel_date, bus_stop, scheduled_time),
     ).fetchone()
@@ -447,17 +454,19 @@ def create_arrival_record(
         """
         INSERT INTO arrival_history
             (bus_id, travel_date, bus_stop, scheduled_time, actual_arrival_time, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
         """,
         (bus_id, travel_date, bus_stop, scheduled_time, actual_arrival_time, now, now),
     )
+    row = cur.fetchone()
     if commit:
         db.commit()
-    return cur.lastrowid
+    return int(row["id"])
 
 
 def update_arrival_record(
-    db: sqlite3.Connection,
+    db: DBConnection,
     record_id: int,
     bus_id: int,
     travel_date: str,
@@ -469,7 +478,7 @@ def update_arrival_record(
     duplicate = db.execute(
         """
         SELECT id FROM arrival_history
-        WHERE bus_id = ? AND travel_date = ? AND bus_stop = ? AND scheduled_time = ? AND id != ?
+        WHERE bus_id = %s AND travel_date = %s AND bus_stop = %s AND scheduled_time = %s AND id != %s
         """,
         (bus_id, travel_date, bus_stop, scheduled_time, record_id),
     ).fetchone()
@@ -479,22 +488,22 @@ def update_arrival_record(
     db.execute(
         """
         UPDATE arrival_history
-        SET bus_id = ?, travel_date = ?, bus_stop = ?,
-            scheduled_time = ?, actual_arrival_time = ?, updated_at = ?
-        WHERE id = ?
+        SET bus_id = %s, travel_date = %s, bus_stop = %s,
+            scheduled_time = %s, actual_arrival_time = %s, updated_at = %s
+        WHERE id = %s
         """,
         (bus_id, travel_date, bus_stop, scheduled_time, actual_arrival_time, _now_str(), record_id),
     )
     db.commit()
 
 
-def delete_arrival_record(db: sqlite3.Connection, record_id: int) -> None:
+def delete_arrival_record(db: DBConnection, record_id: int) -> None:
     """Delete an individual arrival history record."""
-    db.execute("DELETE FROM arrival_history WHERE id = ?", (record_id,))
+    db.execute("DELETE FROM arrival_history WHERE id = %s", (record_id,))
     db.commit()
 
 
-def get_arrival_dataframe(db: sqlite3.Connection) -> pd.DataFrame:
+def get_arrival_dataframe(db: DBConnection) -> pd.DataFrame:
     """Load all arrival history rows into a Pandas DataFrame for ML and charts."""
     rows = db.execute(
         """
@@ -525,7 +534,7 @@ def get_arrival_dataframe(db: sqlite3.Connection) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 
 def log_upload(
-    db: sqlite3.Connection,
+    db: DBConnection,
     filename: str,
     upload_type: str,
     successful_records: int,
@@ -537,15 +546,17 @@ def log_upload(
         """
         INSERT INTO upload_history
             (filename, upload_type, successful_records, rejected_records, uploaded_at, admin_id)
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        RETURNING id
         """,
         (filename, upload_type, successful_records, rejected_records, _now_str(), admin_id),
     )
+    row = cur.fetchone()
     db.commit()
-    return cur.lastrowid
+    return int(row["id"])
 
 
-def get_recent_uploads(db: sqlite3.Connection, limit: int = 10) -> List[Dict[str, Any]]:
+def get_recent_uploads(db: DBConnection, limit: int = 10) -> List[Dict[str, Any]]:
     """Fetch recent CSV upload audit entries with administrator name."""
     rows = db.execute(
         """
@@ -554,14 +565,14 @@ def get_recent_uploads(db: sqlite3.Connection, limit: int = 10) -> List[Dict[str
         FROM upload_history u
         LEFT JOIN users usr ON u.admin_id = usr.id
         ORDER BY u.uploaded_at DESC, u.id DESC
-        LIMIT ?
+        LIMIT %s
         """,
         (limit,),
     ).fetchall()
     return [dict(r) for r in rows]
 
 
-def get_system_statistics(db: sqlite3.Connection) -> Dict[str, Any]:
+def get_system_statistics(db: DBConnection) -> Dict[str, Any]:
     """Compute real-time database summary statistics and Chart.js datasets."""
     total_buses = db.execute("SELECT COUNT(*) AS cnt FROM buses").fetchone()["cnt"]
     total_routes = db.execute("SELECT COUNT(DISTINCT route) AS cnt FROM buses").fetchone()["cnt"]

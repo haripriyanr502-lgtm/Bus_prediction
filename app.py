@@ -4,7 +4,6 @@ from datetime import datetime
 import getpass
 import json
 import os
-import sqlite3
 import sys
 
 import click
@@ -33,7 +32,7 @@ from auth import (
     validate_csrf_request,
 )
 from config import Config
-from database import get_db, init_app as init_db_app, standalone_db
+from database import DB_INTEGRITY_ERRORS, get_db, init_app as init_db_app, standalone_db
 from models import (
     create_arrival_record,
     create_bus,
@@ -79,7 +78,8 @@ def create_app(config_class=Config) -> Flask:
 
     # Ensure required directories exist
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
-    os.makedirs(os.path.dirname(app.config["DATABASE_PATH"]), exist_ok=True)
+    if not app.config.get("DATABASE_URL") and app.config.get("DATABASE_PATH"):
+        os.makedirs(os.path.dirname(app.config["DATABASE_PATH"]), exist_ok=True)
 
     init_db_app(app)
 
@@ -129,7 +129,10 @@ def create_app(config_class=Config) -> Flask:
     )
     def create_admin_cli(name: str, email: str, password: str):
         """Create an administrator account securely via CLI."""
-        with standalone_db(app.config["DATABASE_PATH"]) as db:
+        with standalone_db(
+            database_url=app.config.get("DATABASE_URL", ""),
+            db_path=app.config.get("DATABASE_PATH", ""),
+        ) as db:
             try:
                 user_id = create_admin_account(db, name, email, password)
                 click.echo(f"Administrator created successfully (ID: {user_id}, Email: {email.lower()}).")
@@ -548,7 +551,7 @@ def create_app(config_class=Config) -> Flask:
         try:
             delete_bus(db, bus_id)
             flash(f"Bus {bus['bus_number']} deleted.", "success")
-        except (ValueError, sqlite3.IntegrityError) as exc:
+        except (ValueError, *DB_INTEGRITY_ERRORS) as exc:
             flash(str(exc), "danger")
         return redirect(url_for("manage_buses"))
 
@@ -575,7 +578,7 @@ def create_app(config_class=Config) -> Flask:
                 create_crowd_record(db, bus_id, travel_date, travel_time, pax, cap)
                 flash("Crowd history record added.", "success")
                 return redirect(url_for("manage_crowd"))
-            except (ValueError, sqlite3.IntegrityError) as exc:
+            except (ValueError, *DB_INTEGRITY_ERRORS) as exc:
                 flash(str(exc), "danger")
 
         search = request.args.get("search", "").strip()
@@ -628,7 +631,7 @@ def create_app(config_class=Config) -> Flask:
             )
             update_crowd_record(db, record_id, bus_id, travel_date, travel_time, pax, cap)
             flash("Crowd history record updated.", "success")
-        except (ValueError, sqlite3.IntegrityError) as exc:
+        except (ValueError, *DB_INTEGRITY_ERRORS) as exc:
             flash(str(exc), "danger")
         return redirect(url_for("manage_crowd"))
 
@@ -665,7 +668,7 @@ def create_app(config_class=Config) -> Flask:
                 create_arrival_record(db, bus_id, travel_date, bus_stop, sched_time, actual_time)
                 flash("Arrival history record added.", "success")
                 return redirect(url_for("manage_arrival"))
-            except (ValueError, sqlite3.IntegrityError) as exc:
+            except (ValueError, *DB_INTEGRITY_ERRORS) as exc:
                 flash(str(exc), "danger")
 
         search = request.args.get("search", "").strip()
@@ -717,7 +720,7 @@ def create_app(config_class=Config) -> Flask:
             )
             update_arrival_record(db, record_id, bus_id, travel_date, bus_stop, sched_time, actual_time)
             flash("Arrival history record updated.", "success")
-        except (ValueError, sqlite3.IntegrityError) as exc:
+        except (ValueError, *DB_INTEGRITY_ERRORS) as exc:
             flash(str(exc), "danger")
         return redirect(url_for("manage_arrival"))
 
@@ -849,7 +852,10 @@ def _interactive_create_admin():
     if password != confirm:
         print("Error: Passwords do not match.")
         sys.exit(1)
-    with standalone_db(app.config["DATABASE_PATH"]) as db:
+    with standalone_db(
+        database_url=app.config.get("DATABASE_URL", ""),
+        db_path=app.config.get("DATABASE_PATH", ""),
+    ) as db:
         try:
             user_id = create_admin_account(db, name, email, password)
             print(f"Administrator created successfully (ID: {user_id}, Email: {email.lower()}).")

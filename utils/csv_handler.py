@@ -4,10 +4,11 @@ import csv
 import io
 import os
 from pathlib import Path
-import sqlite3
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
 from werkzeug.utils import secure_filename
+
+from database import DB_INTEGRITY_ERRORS, DBConnection
 
 from models import (
     create_arrival_record,
@@ -44,7 +45,7 @@ def is_allowed_csv(filename: str) -> bool:
 
 
 def process_csv_upload(
-    db: sqlite3.Connection,
+    db: DBConnection,
     file_storage,
     upload_type: str,
     upload_folder: str,
@@ -176,7 +177,7 @@ def process_csv_upload(
                     create_arrival_record(db, bus_id, t_date, stop, sched, actual, commit=False)
                 db.execute("RELEASE SAVEPOINT csv_row")
                 imported_count += 1
-            except (ValueError, sqlite3.IntegrityError) as row_err:
+            except (ValueError, *DB_INTEGRITY_ERRORS) as row_err:
                 db.execute("ROLLBACK TO SAVEPOINT csv_row")
                 db.execute("RELEASE SAVEPOINT csv_row")
                 rejected_count += 1
