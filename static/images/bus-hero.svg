@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="640" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#172554"/>
+      <stop offset="100%" stop-color="#5b21b6"/>
+    </linearGradient>
+    <linearGradient id="busBody" x1="120" y1="120" x2="520" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" rx="24" fill="url(#bgGrad)"/>
+  <!-- Route Grid Lines -->
+  <path d="M40 330 Q 180 280, 320 330 T 600 320" stroke="#38bdf8" stroke-width="3" stroke-dasharray="8 8" opacity="0.6"/>
+  <circle cx="80" cy="318" r="8" fill="#38bdf8"/>
+  <circle cx="320" cy="330" r="8" fill="#a78bfa"/>
+  <circle cx="560" cy="322" r="8" fill="#22c55e"/>
+  <!-- Road -->
+  <rect x="40" y="292" width="560" height="10" rx="5" fill="#0f172a" opacity="0.45"/>
+  <!-- Bus Chassis -->
+  <rect x="110" y="128" width="420" height="152" rx="26" fill="url(#busBody)"/>
+  <rect x="110" y="226" width="420" height="24" fill="url(#accentGrad)"/>
+  <!-- Destination Sign -->
+  <rect x="150" y="108" width="160" height="26" rx="8" fill="#0f1b3d"/>
+  <text x="230" y="126" text-anchor="middle" fill="#38bdf8" font-family="Arial, sans-serif" font-size="13" font-weight="bold">CAMPUS EXPRESS</text>
+  <!-- Windows -->
+  <rect x="136" y="150" width="76" height="58" rx="10" fill="#172554"/>
+  <rect x="226" y="150" width="76" height="58" rx="10" fill="#172554"/>
+  <rect x="316" y="150" width="76" height="58" rx="10" fill="#172554"/>
+  <rect x="406" y="150" width="96" height="68" rx="12" fill="#0f1b3d"/>
+  <!-- Passenger Silhouettes in Windows -->
+  <circle cx="164" cy="176" r="10" fill="#38bdf8" opacity="0.85"/>
+  <circle cx="188" cy="178" r="10" fill="#a78bfa" opacity="0.85"/>
+  <circle cx="256" cy="176" r="10" fill="#38bdf8" opacity="0.85"/>
+  <circle cx="348" cy="177" r="10" fill="#a78bfa" opacity="0.85"/>
+  <!-- Headlight & Tail -->
+  <rect x="514" y="246" width="16" height="14" rx="4" fill="#fde047"/>
+  <rect x="110" y="246" width="12" height="14" rx="4" fill="#ef4444"/>
+  <!-- Wheels -->
+  <circle cx="195" cy="282" r="28" fill="#0f172a"/>
+  <circle cx="195" cy="282" r="14" fill="#94a3b8"/>
+  <circle cx="445" cy="282" r="28" fill="#0f172a"/>
+  <circle cx="445" cy="282" r="14" fill="#94a3b8"/>
+  <!-- Floating Analytics Card -->
+  <rect x="392" y="34" width="212" height="76" rx="14" fill="#ffffff" opacity="0.96"/>
+  <text x="412" y="60" fill="#0f1b3d" font-family="Arial, sans-serif" font-size="12" font-weight="bold">ESTIMATED OCCUPANCY</text>
+  <text x="412" y="88" fill="#6d28d9" font-family="Arial, sans-serif" font-size="22" font-weight="bold">68%  •  HIGH</text>
+  <rect x="40" y="40" width="192" height="64" rx="14" fill="#0f1b3d" opacity="0.92" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="58" y="65" fill="#93c5fd" font-family="Arial, sans-serif" font-size="11" font-weight="bold">ESTIMATED ARRIVAL</text>
+  <text x="58" y="88" fill="#ffffff" font-family="Arial, sans-serif" font-size="18" font-weight="bold">08:05 AM (+5m)</text>
+</svg>

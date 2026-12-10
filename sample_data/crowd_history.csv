@@ -1,0 +1,6 @@
+bus_number,route,travel_date,travel_time,passenger_count,capacity
+BUS01,City Center,06-12-2026,08:00 AM,41,50
+BUS02,Railway Station,06-12-2026,08:15 AM,26,50
+BUS03,Market Road,06-12-2026,08:30 AM,37,50
+BUS01,City Center,07-12-2026,08:00 AM,33,50
+BUS02,Railway Station,07-12-2026,08:15 AM,21,50

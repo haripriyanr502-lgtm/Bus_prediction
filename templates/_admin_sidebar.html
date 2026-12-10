@@ -1,0 +1,58 @@
+{% set ep = request.endpoint %}
+<aside class="dashboard-sidebar">
+    <div class="sidebar-profile">
+        <div class="small text-uppercase text-warning fw-semibold mb-1">Administrator</div>
+        <div class="fw-bold text-white text-truncate">{{ current_user.name }}</div>
+        <div class="small text-white-50 text-truncate">{{ current_user.email }}</div>
+    </div>
+
+    <nav class="nav flex-column sidebar-nav">
+        <a class="nav-link {% if ep == 'admin_dashboard' %}active{% endif %}" href="{{ url_for('admin_dashboard') }}">
+            <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+        <a class="nav-link {% if ep == 'manage_buses' %}active{% endif %}" href="{{ url_for('manage_buses') }}">
+            <i class="bi bi-bus-front"></i> Manage Buses
+        </a>
+        <a class="nav-link {% if ep == 'manage_crowd' %}active{% endif %}" href="{{ url_for('manage_crowd') }}">
+            <i class="bi bi-people"></i> Manage Crowd History
+        </a>
+        <a class="nav-link {% if ep == 'manage_arrival' %}active{% endif %}" href="{{ url_for('manage_arrival') }}">
+            <i class="bi bi-clock"></i> Manage Arrival History
+        </a>
+        <a class="nav-link {% if ep == 'upload_csv' %}active{% endif %}" href="{{ url_for('upload_csv') }}">
+            <i class="bi bi-cloud-upload"></i> CSV Upload
+        </a>
+        <a class="nav-link {% if ep == 'view_students' %}active{% endif %}" href="{{ url_for('view_students') }}">
+            <i class="bi bi-mortarboard"></i> View Students
+        </a>
+        <a class="nav-link {% if ep == 'model_performance' %}active{% endif %}" href="{{ url_for('model_performance') }}">
+            <i class="bi bi-cpu"></i> Model Performance
+        </a>
+        <hr class="border-secondary opacity-25 my-2">
+        <form method="POST" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-link w-100 text-start border-0 bg-transparent text-danger-emphasis">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </button>
+        </form>
+    </nav>
+</aside>
+
+<div class="offcanvas offcanvas-start text-bg-dark" tabindex="-1" id="adminSidebarMobile">
+    <div class="offcanvas-header">
+        <h5 class="offcanvas-title">Admin Menu</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+        <nav class="nav flex-column sidebar-nav">
+            <a class="nav-link {% if ep == 'admin_dashboard' %}active{% endif %}" href="{{ url_for('admin_dashboard') }}">Dashboard</a>
+            <a class="nav-link {% if ep == 'manage_buses' %}active{% endif %}" href="{{ url_for('manage_buses') }}">Manage Buses</a>
+            <a class="nav-link {% if ep == 'manage_crowd' %}active{% endif %}" href="{{ url_for('manage_crowd') }}">Manage Crowd History</a>
+            <a class="nav-link {% if ep == 'manage_arrival' %}active{% endif %}" href="{{ url_for('manage_arrival') }}">Manage Arrival History</a>
+            <a class="nav-link {% if ep == 'upload_csv' %}active{% endif %}" href="{{ url_for('upload_csv') }}">CSV Upload</a>
+            <a class="nav-link {% if ep == 'view_students' %}active{% endif %}" href="{{ url_for('view_students') }}">View Students</a>
+            <a class="nav-link {% if ep == 'model_performance' %}active{% endif %}" href="{{ url_for('model_performance') }}">Model Performance</a>
+            <a class="nav-link text-warning" href="{{ url_for('logout') }}">Logout</a>
+        </nav>
+    </div>
+</div>

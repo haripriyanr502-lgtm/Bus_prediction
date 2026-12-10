@@ -1,0 +1,225 @@
+{% extends 'base.html' %}
+{% block title %}{{ app_name }} | {{ app_tagline }}{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+    <div class="container position-relative" style="z-index: 2;">
+        <div class="row align-items-center gy-5">
+            <div class="col-lg-6">
+                <div class="hero-pill">
+                    <i class="bi bi-graph-up-arrow text-info"></i>
+                    <span>Historical Campus Transit Analytics</span>
+                </div>
+                <h1 class="hero-title">College Bus Crowd Prediction System</h1>
+                <p class="hero-tagline">"{{ app_tagline }}"</p>
+                <p class="hero-subtitle mb-4">
+                    Make informed commuting decisions before stepping out. Estimate expected passenger occupancy,
+                    crowd categories, and scheduled stop arrival delays powered by historical campus transit data
+                    and Scikit-learn regression models.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="{{ url_for('student_register') }}" class="btn btn-sky btn-lg px-4">
+                        <i class="bi bi-rocket-takeoff me-2"></i>Get Started
+                    </a>
+                    <a href="{{ url_for('student_login') }}" class="btn btn-outline-light btn-lg px-4">
+                        <i class="bi bi-person-check me-2"></i>Student Login
+                    </a>
+                    <a href="{{ url_for('admin_login') }}" class="btn btn-gradient btn-lg px-4">
+                        <i class="bi bi-shield-lock me-2"></i>Administrator Login
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="hero-visual-card">
+                    <img src="{{ url_for('static', filename='images/bus-hero.svg') }}"
+                         alt="College Bus Crowd Prediction Illustration"
+                         class="img-fluid rounded-4 shadow">
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Live Database Statistics Strip -->
+<section class="py-5 bg-white border-bottom">
+    <div class="container">
+        <div class="row g-4 text-center">
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="stat-label mb-1">Active Buses</div>
+                    <div class="stat-value">{{ stats.total_buses }}</div>
+                    <div class="small text-muted">Across {{ stats.total_routes }} routes</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="stat-label mb-1">Crowd Records</div>
+                    <div class="stat-value">{{ stats.total_crowd_records }}</div>
+                    <div class="small text-muted">Historical occupancy logs</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="stat-label mb-1">Arrival Records</div>
+                    <div class="stat-value">{{ stats.total_arrival_records }}</div>
+                    <div class="small text-muted">Scheduled vs actual logs</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card">
+                    <div class="stat-label mb-1">Avg Fleet Crowd</div>
+                    <div class="stat-value">{{ stats.avg_crowd_pct }}%</div>
+                    <div class="small text-muted">Avg delay: {{ stats.avg_delay_minutes }} min</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Features Section -->
+<section class="section-padded">
+    <div class="container">
+        <div class="text-center mb-5">
+            <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill mb-2">Core Platform Features</span>
+            <h2 class="fw-bold">Designed for Students &amp; Transport Administrators</h2>
+            <p class="text-muted mx-auto" style="max-width: 640px;">
+                Transparent, data-driven bus occupancy and arrival delay estimation built strictly on verified historical records.
+            </p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card-modern hover-lift p-4 h-100">
+                    <div class="stat-icon mb-3"><i class="bi bi-people-fill"></i></div>
+                    <h5 class="fw-bold">Crowd Level Estimation</h5>
+                    <p class="text-muted mb-0">
+                        Predicts expected passenger counts and occupancy percentages classified into LOW, MODERATE, HIGH, and VERY HIGH tiers.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card-modern hover-lift p-4 h-100">
+                    <div class="stat-icon purple mb-3"><i class="bi bi-clock-history"></i></div>
+                    <h5 class="fw-bold">Arrival Delay Forecasting</h5>
+                    <p class="text-muted mb-0">
+                        Estimates stop arrival times and expected delay minutes using historical schedule performance, without fabricating live GPS feeds.
+                    </p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card-modern hover-lift p-4 h-100">
+                    <div class="stat-icon mb-3"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+                    <h5 class="fw-bold">Safe Bulk CSV Ingestion</h5>
+                    <p class="text-muted mb-0">
+                        Administrators can append validated CSV records inside safe SQLite transactions with duplicate detection and zero accidental data loss.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- How It Works Section -->
+<section class="section-padded bg-white border-top border-bottom">
+    <div class="container">
+        <div class="text-center mb-5">
+            <span class="badge bg-secondary-subtle text-dark px-3 py-2 rounded-pill mb-2">Workflow</span>
+            <h2 class="fw-bold">How It Works</h2>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-3">
+                <div class="p-3">
+                    <div class="step-circle mb-3">1</div>
+                    <h6 class="fw-bold">Collect Transit Logs</h6>
+                    <p class="small text-muted mb-0">Administrators record or upload historical passenger counts and stop arrival times.</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3">
+                    <div class="step-circle mb-3">2</div>
+                    <h6 class="fw-bold">Train &amp; Evaluate ML</h6>
+                    <p class="small text-muted mb-0">Scikit-learn models compare MAE &amp; RMSE across regressors, falling back safely on small datasets.</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3">
+                    <div class="step-circle mb-3">3</div>
+                    <h6 class="fw-bold">Select Your Trip</h6>
+                    <p class="small text-muted mb-0">Students pick their bus number, route or stop, travel date, and scheduled departure time.</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3">
+                    <div class="step-circle mb-3">4</div>
+                    <h6 class="fw-bold">Travel Smarter</h6>
+                    <p class="small text-muted mb-0">View clear occupancy indicators, expected arrival times, and historical trend charts.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Prediction Capabilities & Fleet Table -->
+<section class="section-padded">
+    <div class="container">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-6">
+                <span class="badge bg-info-subtle text-info-emphasis px-3 py-2 rounded-pill mb-2">Prediction Capabilities</span>
+                <h2 class="fw-bold mb-3">Honest Analytics Without Guesswork</h2>
+                <ul class="list-unstyled d-grid gap-3 text-muted">
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i><strong>Clear Distinction:</strong> Historical logs, ML estimates, and live GPS availability are always labeled transparently.</li>
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i><strong>Cross-Validated Metrics:</strong> Admin Model Performance reports real MAE and RMSE measured via K-Fold cross-validation.</li>
+                    <li><i class="bi bi-check-circle-fill text-success me-2"></i><strong>Role-Based Security:</strong> Separate student and administrator portals backed by Werkzeug PBKDF2 hashing and CSRF protection.</li>
+                </ul>
+            </div>
+            <div class="col-lg-6">
+                <div class="card-modern p-4">
+                    <h5 class="fw-bold mb-3"><i class="bi bi-bus-front me-2 text-primary"></i>Registered Campus Fleet</h5>
+                    <div class="table-responsive">
+                        <table class="table table-modern mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Bus No</th>
+                                    <th>Route</th>
+                                    <th>Capacity</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for bus in buses %}
+                                <tr>
+                                    <td class="fw-bold text-primary">{{ bus.bus_number }}</td>
+                                    <td>{{ bus.route }}</td>
+                                    <td>{{ bus.capacity }} seats</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="3" class="text-center text-muted">No buses registered yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- About Summary CTA -->
+<section class="py-5 bg-white border-top">
+    <div class="container">
+        <div class="card-modern p-4 p-md-5 text-white" style="background: linear-gradient(135deg, #0f1b3d 0%, #6d28d9 100%);">
+            <div class="row align-items-center gy-3">
+                <div class="col-lg-8">
+                    <h3 class="fw-bold mb-2">Ready to Check Your Next College Bus?</h3>
+                    <p class="mb-0 text-white-50">
+                        Create your student account in seconds to explore crowd predictions, arrival delay estimates, and interactive route charts.
+                    </p>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <a href="{{ url_for('student_register') }}" class="btn btn-sky btn-lg px-4">Register as Student</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

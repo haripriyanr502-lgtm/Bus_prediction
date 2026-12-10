@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Bus Arrival Prediction | {{ app_name }}{% endblock %}
+
+{% block shell %}
+<div class="dashboard-shell">
+    {% include '_student_sidebar.html' %}
+    <div class="dashboard-content">
+        {% include '_flashes.html' %}
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <button class="btn btn-outline-primary btn-sm d-lg-none mb-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#studentSidebarMobile">
+                    <i class="bi bi-list"></i> Menu
+                </button>
+                <h2 class="fw-bold mb-1">Bus Arrival Prediction</h2>
+                <p class="text-muted mb-0">Estimate expected bus arrival time and delay at your selected stop.</p>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card-modern p-4">
+                    <h5 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill me-2 text-primary"></i>Stop &amp; Schedule Details</h5>
+                    <form method="POST" action="{{ url_for('arrival_prediction') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Bus Number</label>
+                            <select name="bus_number" class="form-select" required>
+                                {% for bus in buses %}
+                                    <option value="{{ bus.bus_number }}" {% if form_values.bus_number == bus.bus_number %}selected{% endif %}>
+                                        {{ bus.bus_number }} ({{ bus.route }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Bus Stop</label>
+                            <select name="bus_stop" class="form-select" required>
+                                {% for stop in bus_stops %}
+                                    <option value="{{ stop }}" {% if form_values.bus_stop == stop %}selected{% endif %}>{{ stop }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Travel Date</label>
+                            <input type="date" name="travel_date" class="form-control" value="{{ form_values.travel_date }}" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Scheduled Arrival Time</label>
+                            <input type="time" name="scheduled_time" class="form-control" value="{{ form_values.scheduled_time }}" required>
+                        </div>
+                        <button type="submit" class="btn btn-gradient w-100 py-2">
+                            <i class="bi bi-clock-history me-2"></i>Estimate Arrival Time
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                {% if prediction %}
+                <div class="card-modern p-4">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                        <div>
+                            <span class="badge bg-info-subtle text-info-emphasis mb-1">Calculated Historical Estimate (Not Live GPS)</span>
+                            <h4 class="fw-bold mb-0">{{ prediction.bus_number }} &rarr; {{ prediction.bus_stop }}</h4>
+                        </div>
+                        <span class="crowd-badge {{ prediction.status_class }} fs-6">
+                            {{ prediction.arrival_status }}
+                        </span>
+                    </div>
+
+                    <div class="row g-3 my-2">
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 bg-light">
+                                <div class="small text-muted">Travel Date</div>
+                                <div class="fw-bold">{{ prediction.travel_date_display }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 bg-light">
+                                <div class="small text-muted">Scheduled Arrival</div>
+                                <div class="fw-bold">{{ prediction.scheduled_time_display }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 bg-light">
+                                <div class="small text-muted">Predicted Arrival</div>
+                                <div class="fw-bold text-primary">{{ prediction.predicted_arrival_display }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 bg-light">
+                                <div class="small text-muted">Estimated Delay</div>
+                                <div class="fw-bold">
+                                    {% if prediction.estimated_delay_minutes > 0 %}+{% endif %}{{ prediction.estimated_delay_minutes }} min
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-warning border-0 mt-3 mb-2">
+                        <i class="bi bi-broadcast me-2"></i>
+                        <strong>Notice:</strong> {{ prediction.gps_notice }}
+                    </div>
+
+                    <div class="small text-muted">
+                        <strong>Model / Method:</strong> {{ prediction.method_used }}
+                        &bull; <strong>Training Dataset:</strong> {{ prediction.dataset_size }} arrival record(s)
+                        ({{ prediction.matching_records }} matching bus &amp; stop).
+                        {% if prediction.is_small_dataset %}
+                        <br><span class="text-warning-emphasis">Dataset size is small; arrival delay estimates are preliminary.</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="card-modern p-5 text-center h-100 d-flex flex-column justify-content-center">
+                    <div class="mb-3 text-primary fs-1"><i class="bi bi-clock-history"></i></div>
+                    <h5 class="fw-bold">Estimate Bus Arrival at Your Stop</h5>
+                    <p class="text-muted mb-0">
+                        Choose your bus, stop, and scheduled time to calculate expected arrival delay based on historical arrival logs.
+                    </p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

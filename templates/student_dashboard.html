@@ -1,0 +1,283 @@
+{% extends 'base.html' %}
+{% block title %}Student Dashboard | {{ app_name }}{% endblock %}
+
+{% block shell %}
+<div class="dashboard-shell">
+    {% include '_student_sidebar.html' %}
+    <div class="dashboard-content">
+        {% include '_flashes.html' %}
+
+        <!-- Header & Live Clock -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <button class="btn btn-outline-primary btn-sm d-lg-none mb-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#studentSidebarMobile">
+                    <i class="bi bi-list"></i> Menu
+                </button>
+                <h2 class="fw-bold mb-1">Welcome, {{ current_user.name }}</h2>
+                <p class="text-muted mb-0">
+                    <i class="bi bi-calendar3 me-1"></i>
+                    <span id="liveClock">{{ now_display }}</span>
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('crowd_prediction') }}" class="btn btn-gradient">
+                    <i class="bi bi-people-fill me-1"></i> Predict Crowd
+                </a>
+                <a href="{{ url_for('arrival_prediction') }}" class="btn btn-outline-primary">
+                    <i class="bi bi-clock me-1"></i> Predict Arrival
+                </a>
+            </div>
+        </div>
+
+        <!-- KPI Stat Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="stat-label">Total College Buses</div>
+                            <div class="stat-value mt-1">{{ stats.total_buses }}</div>
+                        </div>
+                        <div class="stat-icon"><i class="bi bi-bus-front-fill"></i></div>
+                    </div>
+                    <div class="small text-muted mt-2">Active registered fleet</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="stat-label">Total Bus Routes</div>
+                            <div class="stat-value mt-1">{{ stats.total_routes }}</div>
+                        </div>
+                        <div class="stat-icon purple"><i class="bi bi-signpost-split-fill"></i></div>
+                    </div>
+                    <div class="small text-muted mt-2">Campus &amp; city corridors</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="stat-label">Historical Avg Crowd</div>
+                            <div class="stat-value mt-1">{{ stats.avg_crowd_pct }}%</div>
+                        </div>
+                        <div class="stat-icon"><i class="bi bi-pie-chart-fill"></i></div>
+                    </div>
+                    <div class="small text-muted mt-2">Across {{ stats.total_crowd_records }} logs</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <div class="stat-label">Avg Arrival Variance</div>
+                            <div class="stat-value mt-1">{{ stats.avg_delay_minutes }}m</div>
+                        </div>
+                        <div class="stat-icon purple"><i class="bi bi-stopwatch-fill"></i></div>
+                    </div>
+                    <div class="small text-muted mt-2">Across {{ stats.total_arrival_records }} logs</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Predictions & Personal Account Info -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-8">
+                <div class="card-modern p-4 h-100">
+                    <h5 class="fw-bold mb-3"><i class="bi bi-lightning-charge-fill text-primary me-2"></i>Recent Prediction Overview</h5>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-4 bg-light border h-100">
+                                <div class="small text-uppercase fw-bold text-muted mb-2">Last Crowd Estimate</div>
+                                {% if recent_prediction %}
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="fw-bold">{{ recent_prediction.bus_number }} ({{ recent_prediction.route }})</span>
+                                        <span class="crowd-badge {{ recent_prediction.badge_class }}">{{ recent_prediction.crowd_category }}</span>
+                                    </div>
+                                    <div class="small text-muted">{{ recent_prediction.travel_date_display }} at {{ recent_prediction.travel_time_display }}</div>
+                                    <div class="mt-2 fw-semibold">{{ recent_prediction.expected_passengers }} / {{ recent_prediction.bus_capacity }} passengers ({{ recent_prediction.crowd_percentage }}%)</div>
+                                {% else %}
+                                    <p class="small text-muted mb-2">No crowd prediction run in this session yet.</p>
+                                    <a href="{{ url_for('crowd_prediction') }}" class="btn btn-sm btn-outline-primary">Run Crowd Prediction</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-4 bg-light border h-100">
+                                <div class="small text-uppercase fw-bold text-muted mb-2">Last Arrival Estimate</div>
+                                {% if recent_arrival_prediction %}
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="fw-bold">{{ recent_arrival_prediction.bus_number }} ({{ recent_arrival_prediction.bus_stop }})</span>
+                                        <span class="crowd-badge {{ recent_arrival_prediction.status_class }}">{{ recent_arrival_prediction.arrival_status }}</span>
+                                    </div>
+                                    <div class="small text-muted">Scheduled: {{ recent_arrival_prediction.scheduled_time_display }}</div>
+                                    <div class="mt-2 fw-semibold">Expected: {{ recent_arrival_prediction.predicted_arrival_display }} ({{ recent_arrival_prediction.estimated_delay_minutes }} min delay)</div>
+                                {% else %}
+                                    <p class="small text-muted mb-2">No arrival prediction run in this session yet.</p>
+                                    <a href="{{ url_for('arrival_prediction') }}" class="btn btn-sm btn-outline-primary">Run Arrival Prediction</a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h5 class="fw-bold mb-3"><i class="bi bi-person-badge-fill text-primary me-2"></i>Account Information</h5>
+                    <ul class="list-unstyled small mb-0 d-grid gap-2">
+                        <li><span class="text-muted">Name:</span> <strong>{{ current_user.name }}</strong></li>
+                        <li><span class="text-muted">Email:</span> <strong>{{ current_user.email }}</strong></li>
+                        <li><span class="text-muted">Role:</span> <span class="badge bg-primary-subtle text-primary text-uppercase">{{ current_user.role }}</span></li>
+                        <li><span class="text-muted">Registered:</span> {{ current_user.created_at }}</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Crowd Distribution</h6>
+                    <div class="chart-box"><canvas id="crowdDistributionChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-8">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Historical Daily Crowd Trends (%)</h6>
+                    <div class="chart-box"><canvas id="dailyCrowdTrendChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bus Search & Route Directory -->
+        <div class="card-modern p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-search me-2 text-primary"></i>Search Buses &amp; Routes</h5>
+                <form method="GET" action="{{ url_for('student_dashboard') }}" class="d-flex flex-wrap gap-2">
+                    <input type="text" name="search" class="form-control form-control-sm" style="width: 200px;" placeholder="Search bus or route..." value="{{ search }}">
+                    <select name="route" class="form-select form-select-sm" style="width: 180px;">
+                        <option value="">All Routes</option>
+                        {% for r in routes %}
+                            <option value="{{ r }}" {% if route_filter == r %}selected{% endif %}>{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-gradient">Filter</button>
+                    <a href="{{ url_for('student_dashboard') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-modern mb-0">
+                    <thead>
+                        <tr>
+                            <th>Bus Number</th>
+                            <th>Route</th>
+                            <th>Capacity</th>
+                            <th>Historical Logs</th>
+                            <th>Quick Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bus in buses %}
+                        <tr>
+                            <td class="fw-bold text-primary">{{ bus.bus_number }}</td>
+                            <td>{{ bus.route }}</td>
+                            <td>{{ bus.capacity }} seats</td>
+                            <td>{{ bus.crowd_count }} crowd / {{ bus.arrival_count }} arrival</td>
+                            <td>
+                                <a href="{{ url_for('crowd_prediction') }}" class="btn btn-sm btn-outline-primary">Predict Crowd</a>
+                                <a href="{{ url_for('arrival_prediction') }}" class="btn btn-sm btn-outline-secondary">Check Arrival</a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">No buses match your search filter.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Upcoming Bus Information & Historical Schedule Overview -->
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card-modern p-4 h-100">
+                    <h5 class="fw-bold mb-2"><i class="bi bi-info-square me-2 text-primary"></i>Bus Status Overview (Historical Baseline)</h5>
+                    <p class="small text-muted mb-3">Based on most recent recorded trips (no live GPS feed connected).</p>
+                    <div class="table-responsive">
+                        <table class="table table-modern mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Bus</th>
+                                    <th>Route</th>
+                                    <th>Latest Crowd</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in upcoming_buses %}
+                                <tr>
+                                    <td class="fw-bold">{{ item.bus_number }}</td>
+                                    <td>{{ item.route }}</td>
+                                    <td>
+                                        {% if item.latest_crowd %}
+                                            <span class="crowd-badge {{ item.latest_crowd.badge_class }}">
+                                                {{ item.latest_crowd.crowd_category }} ({{ item.latest_crowd.crowd_percentage }}%)
+                                            </span>
+                                        {% else %}
+                                            <span class="text-muted small">No records</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card-modern p-4 h-100">
+                    <h5 class="fw-bold mb-2"><i class="bi bi-calendar-check me-2 text-primary"></i>Recent Arrival Schedule Logs</h5>
+                    <p class="small text-muted mb-3">Latest recorded scheduled vs actual arrival timings.</p>
+                    <div class="table-responsive">
+                        <table class="table table-modern mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Bus</th>
+                                    <th>Stop</th>
+                                    <th>Scheduled</th>
+                                    <th>Actual</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rec in recent_arrivals %}
+                                <tr>
+                                    <td class="fw-bold">{{ rec.bus_number }}</td>
+                                    <td>{{ rec.bus_stop }}</td>
+                                    <td>{{ rec.scheduled_time_display }}</td>
+                                    <td>{{ rec.actual_arrival_display }}</td>
+                                    <td><span class="crowd-badge {{ rec.status_class }}">{{ rec.punctuality_status }}</span></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5" class="text-center text-muted">No arrival records yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chartsData = {{ charts_json | safe }};
+    document.addEventListener("DOMContentLoaded", function () {
+        renderAnalyticsCharts(chartsData);
+    });
+</script>
+{% endblock %}

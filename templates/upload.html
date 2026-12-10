@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}CSV Upload | {{ app_name }}{% endblock %}
+
+{% block shell %}
+<div class="dashboard-shell">
+    {% include '_admin_sidebar.html' %}
+    <div class="dashboard-content">
+        {% include '_flashes.html' %}
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <button class="btn btn-outline-primary btn-sm d-lg-none mb-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminSidebarMobile">
+                    <i class="bi bi-list"></i> Menu
+                </button>
+                <h2 class="fw-bold mb-1">CSV Bulk Upload</h2>
+                <p class="text-muted mb-0">Safely append historical crowd and arrival records with validation and duplicate detection.</p>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <!-- Crowd CSV Upload -->
+            <div class="col-lg-6">
+                <div class="card-modern p-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold mb-0"><i class="bi bi-people-fill text-primary me-2"></i>Upload Crowd History CSV</h5>
+                        <a href="{{ url_for('download_template', template_type='crowd') }}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-download me-1"></i> Sample CSV
+                        </a>
+                    </div>
+                    <p class="small text-muted mb-3">
+                        Required headers: <code>bus_number,route,travel_date,travel_time,passenger_count,capacity</code>
+                    </p>
+                    <form method="POST" action="{{ url_for('upload_csv') }}" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="upload_type" value="crowd">
+                        <div class="mb-3">
+                            <input type="file" name="csv_file" accept=".csv" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-gradient w-100">
+                            <i class="bi bi-upload me-2"></i>Import Crowd CSV
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Arrival CSV Upload -->
+            <div class="col-lg-6">
+                <div class="card-modern p-4 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Upload Arrival History CSV</h5>
+                        <a href="{{ url_for('download_template', template_type='arrival') }}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-download me-1"></i> Sample CSV
+                        </a>
+                    </div>
+                    <p class="small text-muted mb-3">
+                        Required headers: <code>bus_number,bus_stop,travel_date,scheduled_time,actual_arrival_time</code>
+                    </p>
+                    <form method="POST" action="{{ url_for('upload_csv') }}" enctype="multipart/form-data">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="upload_type" value="arrival">
+                        <div class="mb-3">
+                            <input type="file" name="csv_file" accept=".csv" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-gradient w-100">
+                            <i class="bi bi-upload me-2"></i>Import Arrival CSV
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        {% if upload_report %}
+        <div class="card-modern p-4 mb-4">
+            <h5 class="fw-bold mb-3">Upload Validation Report</h5>
+            <div class="d-flex gap-4 mb-3">
+                <div><span class="badge bg-success fs-6">{{ upload_report.imported }} Imported</span></div>
+                <div><span class="badge bg-danger fs-6">{{ upload_report.rejected }} Rejected</span></div>
+            </div>
+            {% if upload_report.errors %}
+            <div class="alert alert-warning mb-0">
+                <div class="fw-bold mb-1">Row-level messages:</div>
+                <ul class="small mb-0">
+                    {% for err in upload_report.errors %}
+                        <li>{{ err }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Upload Audit Table -->
+        <div class="card-modern p-4">
+            <h5 class="fw-bold mb-3">Recent Data Uploads</h5>
+            <div class="table-responsive">
+                <table class="table table-modern mb-0">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Filename</th>
+                            <th>Type</th>
+                            <th>Imported</th>
+                            <th>Rejected</th>
+                            <th>Timestamp</th>
+                            <th>Uploaded By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for up in recent_uploads %}
+                        <tr>
+                            <td>#{{ up.id }}</td>
+                            <td class="fw-semibold">{{ up.filename }}</td>
+                            <td><span class="badge bg-secondary-subtle text-dark text-uppercase">{{ up.upload_type }}</span></td>
+                            <td class="text-success fw-bold">{{ up.successful_records }}</td>
+                            <td class="text-danger fw-bold">{{ up.rejected_records }}</td>
+                            <td class="small">{{ up.uploaded_at }}</td>
+                            <td>{{ up.admin_name }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">No CSV uploads recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

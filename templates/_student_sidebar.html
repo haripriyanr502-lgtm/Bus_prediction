@@ -1,0 +1,60 @@
+{% set ep = request.endpoint %}
+<!-- Desktop Sidebar -->
+<aside class="dashboard-sidebar">
+    <div class="sidebar-profile">
+        <div class="small text-uppercase text-info fw-semibold mb-1">Student Portal</div>
+        <div class="fw-bold text-white text-truncate">{{ current_user.name }}</div>
+        <div class="small text-white-50 text-truncate">{{ current_user.email }}</div>
+    </div>
+
+    <nav class="nav flex-column sidebar-nav">
+        <a class="nav-link {% if ep == 'student_dashboard' %}active{% endif %}" href="{{ url_for('student_dashboard') }}">
+            <i class="bi bi-grid-1x2-fill"></i> Dashboard
+        </a>
+        <a class="nav-link {% if ep == 'crowd_prediction' %}active{% endif %}" href="{{ url_for('crowd_prediction') }}">
+            <i class="bi bi-people-fill"></i> Crowd Prediction
+        </a>
+        <a class="nav-link {% if ep == 'arrival_prediction' %}active{% endif %}" href="{{ url_for('arrival_prediction') }}">
+            <i class="bi bi-clock-history"></i> Bus Arrival
+        </a>
+        <a class="nav-link {% if ep == 'crowd_history' %}active{% endif %}" href="{{ url_for('crowd_history') }}">
+            <i class="bi bi-bar-chart-line-fill"></i> Crowd History
+        </a>
+        <a class="nav-link {% if ep == 'arrival_history' %}active{% endif %}" href="{{ url_for('arrival_history') }}">
+            <i class="bi bi-geo-alt-fill"></i> Arrival History
+        </a>
+        <hr class="border-secondary opacity-25 my-2">
+        <a class="nav-link {% if ep == 'about' %}active{% endif %}" href="{{ url_for('about') }}">
+            <i class="bi bi-info-circle"></i> About Project
+        </a>
+        <a class="nav-link {% if ep == 'contact' %}active{% endif %}" href="{{ url_for('contact') }}">
+            <i class="bi bi-envelope"></i> Contact
+        </a>
+        <form method="POST" action="{{ url_for('logout') }}" class="mt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-link w-100 text-start border-0 bg-transparent text-danger-emphasis">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </button>
+        </form>
+    </nav>
+</aside>
+
+<!-- Mobile Offcanvas Sidebar -->
+<div class="offcanvas offcanvas-start text-bg-dark" tabindex="-1" id="studentSidebarMobile">
+    <div class="offcanvas-header">
+        <h5 class="offcanvas-title">Student Menu</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body">
+        <nav class="nav flex-column sidebar-nav">
+            <a class="nav-link {% if ep == 'student_dashboard' %}active{% endif %}" href="{{ url_for('student_dashboard') }}">Dashboard</a>
+            <a class="nav-link {% if ep == 'crowd_prediction' %}active{% endif %}" href="{{ url_for('crowd_prediction') }}">Crowd Prediction</a>
+            <a class="nav-link {% if ep == 'arrival_prediction' %}active{% endif %}" href="{{ url_for('arrival_prediction') }}">Bus Arrival</a>
+            <a class="nav-link {% if ep == 'crowd_history' %}active{% endif %}" href="{{ url_for('crowd_history') }}">Crowd History</a>
+            <a class="nav-link {% if ep == 'arrival_history' %}active{% endif %}" href="{{ url_for('arrival_history') }}">Arrival History</a>
+            <a class="nav-link" href="{{ url_for('about') }}">About Project</a>
+            <a class="nav-link" href="{{ url_for('contact') }}">Contact</a>
+            <a class="nav-link text-warning" href="{{ url_for('logout') }}">Logout</a>
+        </nav>
+    </div>
+</div>

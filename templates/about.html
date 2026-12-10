@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}About Project | {{ app_name }}{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card-modern p-4 p-md-5 mb-4">
+                    <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill mb-3">Project Overview</span>
+                    <h1 class="fw-bold mb-3">About the {{ app_name }}</h1>
+                    <p class="lead text-muted">
+                        "{{ app_tagline }}"
+                    </p>
+                    <p class="text-muted">
+                        Daily college commuting often suffers from unpredictable bus crowding and arrival delays.
+                        This platform analyzes historical passenger counts and arrival timings stored in SQLite to help
+                        students estimate occupancy and expected arrival delays before boarding.
+                    </p>
+
+                    <div class="row g-4 mt-3">
+                        <div class="col-md-6">
+                            <div class="p-4 rounded-4 bg-light h-100">
+                                <h5 class="fw-bold text-primary"><i class="bi bi-cpu me-2"></i>Prediction Methodology</h5>
+                                <p class="small text-muted mb-2">
+                                    Using Python, Pandas, NumPy, and Scikit-learn, the system evaluates Random Forest, Gradient Boosting,
+                                    and Ridge Regression models across historical records using K-Fold cross-validation.
+                                </p>
+                                <p class="small text-muted mb-0">
+                                    When fewer than 8 records exist, it transparently switches to a documented hierarchical historical-average fallback.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-4 rounded-4 bg-light h-100">
+                                <h5 class="fw-bold text-primary"><i class="bi bi-info-circle me-2"></i>Data Integrity &amp; Honesty</h5>
+                                <p class="small text-muted mb-2">
+                                    Historical records are preserved permanently unless edited or deleted individually by an administrator.
+                                    CSV imports always append valid rows inside database transactions.
+                                </p>
+                                <p class="small text-muted mb-0">
+                                    Because no physical GPS hardware is connected, arrival statuses represent statistical estimates rather than live GPS coordinates.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-3 border-top d-flex flex-wrap gap-3 justify-content-between align-items-center">
+                        <div class="small text-muted">
+                            Currently tracking <strong>{{ stats.total_buses }}</strong> buses,
+                            <strong>{{ stats.total_crowd_records }}</strong> crowd logs, and
+                            <strong>{{ stats.total_arrival_records }}</strong> arrival logs.
+                        </div>
+                        {% if current_user and current_user.role == 'student' %}
+                            <a href="{{ url_for('student_dashboard') }}" class="btn btn-gradient">Back to Dashboard</a>
+                        {% else %}
+                            <a href="{{ url_for('student_register') }}" class="btn btn-gradient">Get Started</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

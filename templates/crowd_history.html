@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block title %}Historical Crowd Records | {{ app_name }}{% endblock %}
+
+{% block shell %}
+<div class="dashboard-shell">
+    {% include '_student_sidebar.html' %}
+    <div class="dashboard-content">
+        {% include '_flashes.html' %}
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <button class="btn btn-outline-primary btn-sm d-lg-none mb-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#studentSidebarMobile">
+                    <i class="bi bi-list"></i> Menu
+                </button>
+                <h2 class="fw-bold mb-1">Historical Crowd Records</h2>
+                <p class="text-muted mb-0">Verified past occupancy logs and fleet crowd analytics.</p>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Crowd Percentage Categories</h6>
+                    <div class="chart-box"><canvas id="crowdDistributionChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Historical Daily Crowd (%)</h6>
+                    <div class="chart-box"><canvas id="dailyCrowdTrendChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Bus-Wise Avg Passengers</h6>
+                    <div class="chart-box"><canvas id="busComparisonChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter & Table -->
+        <div class="card-modern p-4">
+            <form method="GET" action="{{ url_for('crowd_history') }}" class="row g-2 mb-4">
+                <div class="col-md-3">
+                    <input type="text" name="search" class="form-control" placeholder="Search bus or route..." value="{{ filters.search }}">
+                </div>
+                <div class="col-md-2">
+                    <select name="bus_number" class="form-select">
+                        <option value="">All Buses</option>
+                        {% for b in buses %}
+                            <option value="{{ b.bus_number }}" {% if filters.bus_number == b.bus_number %}selected{% endif %}>{{ b.bus_number }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select name="route" class="form-select">
+                        <option value="">All Routes</option>
+                        {% for r in routes %}
+                            <option value="{{ r }}" {% if filters.route == r %}selected{% endif %}>{{ r }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="date" name="travel_date" class="form-control" value="{{ filters.travel_date }}">
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-gradient flex-grow-1">Filter</button>
+                    <a href="{{ url_for('crowd_history') }}" class="btn btn-outline-secondary">Reset</a>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-modern mb-0">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Bus No</th>
+                            <th>Route</th>
+                            <th>Time</th>
+                            <th>Passengers</th>
+                            <th>Capacity</th>
+                            <th>Crowd %</th>
+                            <th>Category</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rec in records %}
+                        <tr>
+                            <td>{{ rec.travel_date_display }}</td>
+                            <td class="fw-bold text-primary">{{ rec.bus_number }}</td>
+                            <td>{{ rec.route }}</td>
+                            <td>{{ rec.travel_time_display }}</td>
+                            <td>{{ rec.passenger_count }}</td>
+                            <td>{{ rec.capacity }}</td>
+                            <td class="fw-semibold">{{ rec.crowd_percentage }}%</td>
+                            <td><span class="crowd-badge {{ rec.badge_class }}">{{ rec.crowd_category }}</span></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="8" class="text-center text-muted py-4">No historical crowd records match the selected filters.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chartsData = {{ charts_json | safe }};
+    document.addEventListener("DOMContentLoaded", function () {
+        renderAnalyticsCharts(chartsData);
+    });
+</script>
+{% endblock %}

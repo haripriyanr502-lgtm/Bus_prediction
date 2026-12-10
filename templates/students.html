@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}View Students | {{ app_name }}{% endblock %}
+
+{% block shell %}
+<div class="dashboard-shell">
+    {% include '_admin_sidebar.html' %}
+    <div class="dashboard-content">
+        {% include '_flashes.html' %}
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <button class="btn btn-outline-primary btn-sm d-lg-none mb-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminSidebarMobile">
+                    <i class="bi bi-list"></i> Menu
+                </button>
+                <h2 class="fw-bold mb-1">Registered Students &amp; Admin Access</h2>
+                <p class="text-muted mb-0">View registered student accounts and create additional administrator accounts securely.</p>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card-modern p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <h5 class="fw-bold mb-0">Registered Students ({{ students|length }})</h5>
+                        <form method="GET" action="{{ url_for('view_students') }}" class="d-flex gap-2">
+                            <input type="text" name="search" class="form-control form-control-sm" placeholder="Search name or email..." value="{{ search }}">
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+                            <a href="{{ url_for('view_students') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                        </form>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-modern mb-0">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Full Name</th>
+                                    <th>Email Address</th>
+                                    <th>Registration Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for st in students %}
+                                <tr>
+                                    <td>#{{ st.id }}</td>
+                                    <td class="fw-semibold">{{ st.name }}</td>
+                                    <td>{{ st.email }}</td>
+                                    <td class="small text-muted">{{ st.created_at }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="4" class="text-center text-muted py-4">No registered students found.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin-only Create Subsequent Administrator Form -->
+            <div class="col-lg-4">
+                <div class="card-modern p-4">
+                    <h5 class="fw-bold mb-2"><i class="bi bi-shield-plus text-primary me-2"></i>Create New Administrator</h5>
+                    <p class="small text-muted mb-3">Only authenticated administrators can provision additional admin accounts.</p>
+                    <form method="POST" action="{{ url_for('admin_create_admin') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Administrator Name</label>
+                            <input type="text" name="name" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Email Address</label>
+                            <input type="email" name="email" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Password (min 8 chars)</label>
+                            <input type="password" name="password" class="form-control" minlength="8" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Confirm Password</label>
+                            <input type="password" name="confirm_password" class="form-control" minlength="8" required>
+                        </div>
+                        <button type="submit" class="btn btn-gradient w-100">Create Administrator</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

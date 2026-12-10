@@ -1,0 +1,234 @@
+{% extends 'base.html' %}
+{% block title %}Administrator Dashboard | {{ app_name }}{% endblock %}
+
+{% block shell %}
+<div class="dashboard-shell">
+    {% include '_admin_sidebar.html' %}
+    <div class="dashboard-content">
+        {% include '_flashes.html' %}
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <button class="btn btn-outline-primary btn-sm d-lg-none mb-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminSidebarMobile">
+                    <i class="bi bi-list"></i> Menu
+                </button>
+                <h2 class="fw-bold mb-1">Administrator Console</h2>
+                <p class="text-muted mb-0">
+                    <i class="bi bi-calendar3 me-1"></i>
+                    <span id="liveClock">{{ now_display }}</span>
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('upload_csv') }}" class="btn btn-gradient">
+                    <i class="bi bi-cloud-upload me-1"></i> Upload CSV
+                </a>
+                <a href="{{ url_for('model_performance') }}" class="btn btn-outline-primary">
+                    <i class="bi bi-cpu me-1"></i> Model Performance
+                </a>
+            </div>
+        </div>
+
+        <!-- Admin KPI Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="stat-label">Total Buses</div>
+                            <div class="stat-value mt-1">{{ stats.total_buses }}</div>
+                        </div>
+                        <div class="stat-icon"><i class="bi bi-bus-front-fill"></i></div>
+                    </div>
+                    <div class="small text-muted mt-2">{{ stats.total_routes }} active routes</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="stat-label">Registered Students</div>
+                            <div class="stat-value mt-1">{{ stats.total_students }}</div>
+                        </div>
+                        <div class="stat-icon purple"><i class="bi bi-mortarboard-fill"></i></div>
+                    </div>
+                    <div class="small text-muted mt-2">Active student accounts</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="stat-label">Crowd Records</div>
+                            <div class="stat-value mt-1">{{ stats.total_crowd_records }}</div>
+                        </div>
+                        <div class="stat-icon"><i class="bi bi-people-fill"></i></div>
+                    </div>
+                    <div class="small text-muted mt-2">Avg crowd: {{ stats.avg_crowd_pct }}%</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="stat-card">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <div class="stat-label">Arrival Records</div>
+                            <div class="stat-value mt-1">{{ stats.total_arrival_records }}</div>
+                        </div>
+                        <div class="stat-icon purple"><i class="bi bi-clock-history"></i></div>
+                    </div>
+                    <div class="small text-muted mt-2">Avg variance: {{ stats.avg_delay_minutes }} min</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Model Evaluation Summary Strip -->
+        <div class="card-modern p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-cpu-fill text-primary me-2"></i>ML Model Evaluation Summary</h5>
+                <a href="{{ url_for('model_performance') }}" class="btn btn-sm btn-outline-primary">Detailed Metrics</a>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="p-3 rounded-4 bg-light border">
+                        <div class="small text-uppercase fw-bold text-muted">Crowd Prediction Model</div>
+                        <div class="fw-bold fs-5 text-primary">{{ model_eval.crowd.best_model }}</div>
+                        <div class="small text-muted">{{ model_eval.crowd.note }}</div>
+                        {% if model_eval.crowd.sufficient_data and model_eval.crowd.models %}
+                            <div class="mt-2 small">
+                                <strong>Best MAE:</strong> {{ model_eval.crowd.models[0].mae }} passengers &bull;
+                                <strong>RMSE:</strong> {{ model_eval.crowd.models[0].rmse }} passengers
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded-4 bg-light border">
+                        <div class="small text-uppercase fw-bold text-muted">Arrival Delay Model</div>
+                        <div class="fw-bold fs-5 text-primary">{{ model_eval.arrival.best_model }}</div>
+                        <div class="small text-muted">{{ model_eval.arrival.note }}</div>
+                        {% if model_eval.arrival.sufficient_data and model_eval.arrival.models %}
+                            <div class="mt-2 small">
+                                <strong>Best MAE:</strong> {{ model_eval.arrival.models[0].mae }} min &bull;
+                                <strong>RMSE:</strong> {{ model_eval.arrival.models[0].rmse }} min
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Overall Crowd Distribution</h6>
+                    <div class="chart-box"><canvas id="crowdDistributionChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Bus-Wise Avg Passengers</h6>
+                    <div class="chart-box"><canvas id="busComparisonChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Arrival Punctuality</h6>
+                    <div class="chart-box"><canvas id="punctualityChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-4">
+            <div class="col-lg-8">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Historical Arrival Delay Comparison (Minutes)</h6>
+                    <div class="chart-box"><canvas id="arrivalDelayChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card-modern p-4 h-100">
+                    <h6 class="fw-bold mb-3">Monthly Crowd Trend (%)</h6>
+                    <div class="chart-box"><canvas id="monthlyTrendChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Uploads & Latest Records -->
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card-modern p-4 h-100">
+                    <h5 class="fw-bold mb-3">Recent CSV Uploads</h5>
+                    <div class="table-responsive">
+                        <table class="table table-modern mb-0">
+                            <thead>
+                                <tr>
+                                    <th>File</th>
+                                    <th>Type</th>
+                                    <th>Imported / Rejected</th>
+                                    <th>By</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for up in recent_uploads %}
+                                <tr>
+                                    <td class="small fw-semibold">{{ up.filename }}</td>
+                                    <td><span class="badge bg-secondary-subtle text-dark text-uppercase">{{ up.upload_type }}</span></td>
+                                    <td class="small">
+                                        <span class="text-success fw-bold">{{ up.successful_records }}</span> /
+                                        <span class="text-danger fw-bold">{{ up.rejected_records }}</span>
+                                    </td>
+                                    <td class="small text-muted">{{ up.admin_name }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="4" class="text-center text-muted py-3">No CSV uploads yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card-modern p-4 h-100">
+                    <h5 class="fw-bold mb-3">Latest Historical Crowd Records</h5>
+                    <div class="table-responsive">
+                        <table class="table table-modern mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Bus</th>
+                                    <th>Route</th>
+                                    <th>Passengers</th>
+                                    <th>Category</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rec in latest_crowd %}
+                                <tr>
+                                    <td>{{ rec.travel_date_display }}</td>
+                                    <td class="fw-bold">{{ rec.bus_number }}</td>
+                                    <td>{{ rec.route }}</td>
+                                    <td>{{ rec.passenger_count }}/{{ rec.capacity }}</td>
+                                    <td><span class="crowd-badge {{ rec.badge_class }}">{{ rec.crowd_category }}</span></td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="5" class="text-center text-muted">No crowd records found.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chartsData = {{ charts_json | safe }};
+    document.addEventListener("DOMContentLoaded", function () {
+        renderAnalyticsCharts(chartsData);
+    });
+</script>
+{% endblock %}

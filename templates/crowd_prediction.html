@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% block title %}Crowd Prediction | {{ app_name }}{% endblock %}
+
+{% block shell %}
+<div class="dashboard-shell">
+    {% include '_student_sidebar.html' %}
+    <div class="dashboard-content">
+        {% include '_flashes.html' %}
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <button class="btn btn-outline-primary btn-sm d-lg-none mb-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#studentSidebarMobile">
+                    <i class="bi bi-list"></i> Menu
+                </button>
+                <h2 class="fw-bold mb-1">Bus Crowd Prediction</h2>
+                <p class="text-muted mb-0">Estimate expected passenger count and occupancy level before you board.</p>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card-modern p-4">
+                    <h5 class="fw-bold mb-3"><i class="bi bi-sliders me-2 text-primary"></i>Trip Parameters</h5>
+                    <form method="POST" action="{{ url_for('crowd_prediction') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Bus Number</label>
+                            <select name="bus_number" class="form-select" data-sync-bus required>
+                                {% for bus in buses %}
+                                    <option value="{{ bus.bus_number }}" data-route="{{ bus.route }}" data-capacity="{{ bus.capacity }}"
+                                        {% if form_values.bus_number == bus.bus_number %}selected{% endif %}>
+                                        {{ bus.bus_number }} ({{ bus.route }} - Cap: {{ bus.capacity }})
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Route</label>
+                            <select name="route" id="routeInput" class="form-select" required>
+                                {% for r in routes %}
+                                    <option value="{{ r }}" {% if form_values.route == r %}selected{% endif %}>{{ r }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Travel Date</label>
+                            <input type="date" name="travel_date" class="form-control" value="{{ form_values.travel_date }}" required>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Travel Time</label>
+                            <input type="time" name="travel_time" class="form-control" value="{{ form_values.travel_time }}" required>
+                        </div>
+                        <button type="submit" class="btn btn-gradient w-100 py-2">
+                            <i class="bi bi-magic me-2"></i>Predict Crowd Level
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                {% if prediction %}
+                <div class="card-modern p-4">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                        <div>
+                            <span class="badge bg-primary-subtle text-primary mb-1">Estimated Forecast</span>
+                            <h4 class="fw-bold mb-0">{{ prediction.bus_number }} &mdash; {{ prediction.route }}</h4>
+                        </div>
+                        <span class="crowd-badge {{ prediction.badge_class }} fs-6">
+                            {{ prediction.crowd_category }}
+                        </span>
+                    </div>
+
+                    <div class="row g-3 my-2">
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 bg-light">
+                                <div class="small text-muted">Travel Date</div>
+                                <div class="fw-bold">{{ prediction.travel_date_display }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 bg-light">
+                                <div class="small text-muted">Travel Time</div>
+                                <div class="fw-bold">{{ prediction.travel_time_display }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 bg-light">
+                                <div class="small text-muted">Expected Passengers</div>
+                                <div class="fw-bold text-primary">{{ prediction.expected_passengers }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="p-3 rounded-3 bg-light">
+                                <div class="small text-muted">Bus Capacity</div>
+                                <div class="fw-bold">{{ prediction.bus_capacity }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Visual Crowd Meter -->
+                    <div class="my-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold">Occupancy Indicator</span>
+                            <span class="fw-bold fs-5">{{ prediction.crowd_percentage }}%</span>
+                        </div>
+                        <div class="crowd-meter-track">
+                            <div class="crowd-meter-fill {{ prediction.badge_class }}" style="width: {{ prediction.crowd_percentage_clamped }}%;"></div>
+                        </div>
+                        <div class="small text-muted mt-2">{{ prediction.description }}</div>
+                    </div>
+
+                    <div class="alert alert-info border-0 mb-2">
+                        <i class="bi bi-info-circle-fill me-2"></i>
+                        <strong>{{ prediction.disclaimer }}</strong>
+                    </div>
+
+                    <div class="small text-muted">
+                        <strong>Model / Method:</strong> {{ prediction.method_used }}
+                        &bull; <strong>Training Dataset:</strong> {{ prediction.dataset_size }} total record(s)
+                        ({{ prediction.matching_records }} matching bus &amp; route).
+                        {% if prediction.is_small_dataset %}
+                        <br><span class="text-warning-emphasis">Note: Small historical dataset; uncertainty is higher until additional trip logs are collected.</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="card-modern p-5 text-center h-100 d-flex flex-column justify-content-center">
+                    <div class="mb-3 text-primary fs-1"><i class="bi bi-people-fill"></i></div>
+                    <h5 class="fw-bold">Select Your Bus &amp; Travel Time</h5>
+                    <p class="text-muted mb-0">
+                        Submit the form on the left to estimate expected passenger occupancy using historical campus bus records.
+                    </p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

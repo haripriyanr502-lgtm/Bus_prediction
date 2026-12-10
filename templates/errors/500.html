@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}500 Server Error | {{ app_name }}{% endblock %}
+{% block content %}
+<div class="container py-5 text-center">
+    <div class="card-modern p-5 mx-auto" style="max-width: 540px;">
+        <div class="display-3 fw-bold text-warning mb-2">500</div>
+        <h3 class="fw-bold mb-2">Unexpected Server Error</h3>
+        <p class="text-muted mb-4">Something went wrong while processing your request. Stored records remain safe.</p>
+        <a href="{{ url_for('index') }}" class="btn btn-gradient">Return Home</a>
+    </div>
+</div>
+{% endblock %}

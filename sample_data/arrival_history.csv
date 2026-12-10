@@ -1,0 +1,6 @@
+bus_number,bus_stop,travel_date,scheduled_time,actual_arrival_time
+BUS01,Main Gate,06-12-2026,08:00 AM,08:04 AM
+BUS02,Railway Station,06-12-2026,08:15 AM,08:16 AM
+BUS03,Market Road,06-12-2026,08:30 AM,08:36 AM
+BUS01,Main Gate,07-12-2026,08:00 AM,08:02 AM
+BUS02,Railway Station,07-12-2026,08:15 AM,08:14 AM
